@@ -8,6 +8,10 @@ veri_onbellek/
 endeks_onbellek.json
 sepet.json
 alarmlar.json
+
+# Veri sağlayıcısı ayarları (API anahtarları) ve lisanslı veri dosyaları
+veri_ayar.json
+veri_dosya/
 *.tmp
 
 # Claude Code yerel ayarları

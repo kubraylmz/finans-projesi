@@ -25,13 +25,13 @@ import math
 import os
 import threading
 import time
-import urllib.request
 import zlib
 from array import array
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import endeksler
+import veri
 import tarayici
 
 ISINMA = 200                      # SMA200 için gereken gün
@@ -43,8 +43,16 @@ durum = {"calisiyor": False, "asama": "", "biten": 0, "toplam": 0, "sonuc": None
 
 
 # ------------------------------------------------------------------ veri
+def _yol(sembol):
+    """Önbellek dosyası. Yahoo dışındaki fiyat sağlayıcıları kendi alt klasörünü kullanır
+    (sağlayıcı değişince eski sağlayıcının verisi karışmasın)."""
+    ad = veri.ayarlar()["fiyat"]
+    dizin = ONBELLEK_DIZIN if ad == "yahoo" else os.path.join(ONBELLEK_DIZIN, ad)
+    return os.path.join(dizin, sembol.replace("/", "_") + ".json.gz")
+
+
 def _diskten(sembol):
-    yol = os.path.join(ONBELLEK_DIZIN, sembol.replace("/", "_") + ".json.gz")
+    yol = _yol(sembol)
     try:
         if time.time() - os.path.getmtime(yol) > ONBELLEK_SN:
             return None
@@ -57,8 +65,8 @@ def _diskten(sembol):
 
 def _diske(sembol, d):
     try:
-        os.makedirs(ONBELLEK_DIZIN, exist_ok=True)
-        yol = os.path.join(ONBELLEK_DIZIN, sembol.replace("/", "_") + ".json.gz")
+        yol = _yol(sembol)
+        os.makedirs(os.path.dirname(yol), exist_ok=True)
         with gzip.open(yol + ".tmp", "wt", encoding="utf-8") as f:
             json.dump({"t": d["t"], **{k: list(d[k]) for k in "ohlcv"}}, f, separators=(",", ":"))
         os.replace(yol + ".tmp", yol)
@@ -75,32 +83,22 @@ def veri_cek(sembol):
     if d:
         _veri_onbellek[sembol] = (time.time(), d)
         return d
-    url = (f"https://query1.finance.yahoo.com/v8/finance/chart/"
-           f"{sembol.replace('.', '-')}?range=10y&interval=1d")
-    for deneme in range(3):
-        try:
-            req = urllib.request.Request(url, headers=tarayici.UA)
-            with urllib.request.urlopen(req, timeout=25) as r:
-                res = json.load(r)["chart"]["result"][0]
-            ofset = res["meta"].get("gmtoffset", 0)
-            q = res["indicators"]["quote"][0]
-            d = {"t": [], "o": array("d"), "h": array("d"), "l": array("d"),
-                 "c": array("d"), "v": array("d")}
-            for t, o, h, l, c, v in zip(res["timestamp"], q["open"], q["high"],
-                                        q["low"], q["close"], q["volume"]):
-                if None in (o, h, l, c) or o <= 0 or c <= 0:
-                    continue
-                d["t"].append(time.strftime("%Y-%m-%d", time.gmtime(t + ofset)))
-                for k2, x in zip("ohlcv", (o, h, l, c, v or 0)):
-                    d[k2].append(x)
-            if len(d["c"]) < ISINMA + 30:
-                return None
-            _veri_onbellek[sembol] = (time.time(), d)
-            _diske(sembol, d)
-            return d
-        except Exception:
-            time.sleep(1 + deneme)
-    return None
+    try:
+        m = veri.mumlar(sembol, "1d", "10y", deneme=3)
+    except Exception:
+        return None
+    d = {"t": [], "o": array("d"), "h": array("d"), "l": array("d"), "c": array("d"), "v": array("d")}
+    for t, o, h, l, c, v in zip(*(m[k] for k in "tohlcv")):
+        if o <= 0 or c <= 0:
+            continue
+        d["t"].append(time.strftime("%Y-%m-%d", time.gmtime(t)))
+        for k2, x in zip("ohlcv", (o, h, l, c, v)):
+            d[k2].append(x)
+    if len(d["c"]) < ISINMA + 30:
+        return None
+    _veri_onbellek[sembol] = (time.time(), d)
+    _diske(sembol, d)
+    return d
 
 
 # ------------------------------------------------------------ gösterge serileri

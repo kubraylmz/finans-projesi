@@ -2,82 +2,38 @@
 """
 Günlük Al-Sat Hisse Tarayıcı (teknik analiz)
 --------------------------------------------
-Yahoo Finance'ten günlük fiyatları çeker, teknik göstergeleri hesaplar ve
-her hisse için AL / SAT / BEKLE sinyali, puan, stop ve hedef seviyesi üretir.
+Veri katmanından (veri/, varsayılan Yahoo Finance) günlük fiyatları alır, teknik
+göstergeleri hesaplar ve her hisse için AL / SAT / BEKLE sinyali, puan, stop ve
+hedef seviyesi üretir.
 
 Kullanım:
-    python3 arayuz.py                   # GÖRSEL ARAYÜZ (tarayıcıda açılır)
-    python3 tarayici.py                 # BIST30 (varsayılan)
-    python3 tarayici.py --piyasa bist100
-    python3 tarayici.py --piyasa abd    # ABD büyük hisseler
-    python3 tarayici.py --piyasa hepsi  # BIST100 + ABD
-    python3 tarayici.py --hisse THYAO.IS ASELS.IS AAPL
+    python3 arayuz.py                        # GÖRSEL ARAYÜZ (tarayıcıda açılır)
+    python3 tarayici.py                      # Nasdaq-100 (varsayılan)
+    python3 tarayici.py --piyasa sp500       # S&P 500
+    python3 tarayici.py --piyasa ikisi       # S&P 500 + Nasdaq-100
+    python3 tarayici.py --hisse AAPL MSFT BRK.B
     python3 tarayici.py --csv sonuc.csv
 
 UYARI: Bu bir eğitim/araştırma aracıdır, yatırım tavsiyesi değildir.
 """
 import argparse
 import csv
-import json
 import sys
-import time
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-BIST30 = [
-    "AKBNK", "AEFES", "ALARK", "ASELS", "ASTOR", "BIMAS", "CCOLA", "DOAS",
-    "EKGYO", "ENKAI", "EREGL", "FROTO", "GARAN", "GUBRF", "ISCTR", "KCHOL",
-    "KRDMD", "MAVI", "MGROS", "OYAKC", "PETKM", "PGSUS", "SAHOL", "SASA",
-    "SISE", "TAVHL", "TCELL", "THYAO", "TOASO", "TTKOM", "TUPRS", "ULKER",
-    "YKBNK",
-]
-BIST100 = sorted(set(BIST30 + [
-    "AGHOL", "AKSA", "AKSEN", "ALFAS", "ALTNY", "ANSGR", "ARCLK", "BERA",
-    "BRSAN", "BRYAT", "BSOKE", "BTCIM", "CANTE", "CIMSA", "CLEBI", "CWENE",
-    "DOHOL", "ECILC", "EFOR", "EGEEN", "ENERY", "ENJSA", "EUPWR", "FENER",
-    "GESAN", "GLRMK", "GRSEL", "GRTHO", "GSRAY", "HALKB", "HEKTS", "IEYHO",
-    "ISMEN", "KCAER", "KONTR", "KONYA", "TRMET", "TRALT", "KTLEV", "LMKDC",
-    "MAGEN", "MIATK", "MPARK", "OBAMS", "ODAS", "OTKAR", "PASEU", "PATEK",
-    "REEDR", "RALYH", "SKBNK", "SMRTG", "SOKM", "TABGD", "TKFEN", "TMSN",
-    "TSKB", "TTRAK", "TURSG", "VAKBN", "VESTL", "YEOTK", "ZOREN", "AKFYE",
-    "ARDYZ", "BINHO", "DSTKF", "EKOS", "GENIL", "IZENR", "KUYAS", "SELEC",
-]))
-ABD = [
-    "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "AVGO", "AMD",
-    "NFLX", "JPM", "V", "MA", "COST", "LLY", "UNH", "XOM", "WMT", "PLTR", "ORCL",
-    "BRK-B", "JNJ", "PG", "HD", "BAC", "KO", "PEP", "ABBV", "MRK", "CVX",
-    "CRM", "ADBE", "INTC", "QCOM", "CSCO", "IBM", "TXN", "MU", "AMAT", "UBER",
-    "DIS", "NKE", "MCD", "GS", "MS", "CAT", "BA", "GE", "T", "PYPL",
-    "SHOP", "COIN", "SNOW", "PANW", "CRWD", "ARM", "SMCI", "MSTR", "SOFI", "RIVN",
-]
-
-UA = {"User-Agent": "Mozilla/5.0 (Macintosh) stock-screener/1.0"}
-
+import endeksler
+import veri
 
 # ---------------------------------------------------------------- veri
 def veri_cek(sembol, aralik="1y"):
-    url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{sembol}"
-           f"?range={aralik}&interval=1d")
-    for deneme in range(3):
-        try:
-            req = urllib.request.Request(url, headers=UA)
-            with urllib.request.urlopen(req, timeout=20) as r:
-                j = json.load(r)
-            res = j["chart"]["result"][0]
-            q = res["indicators"]["quote"][0]
-            satirlar = [
-                (o, h, l, c, v)
-                for o, h, l, c, v in zip(q["open"], q["high"], q["low"],
-                                         q["close"], q["volume"])
-                if None not in (o, h, l, c, v)
-            ]
-            if len(satirlar) < 60:
-                return None
-            o, h, l, c, v = map(list, zip(*satirlar))
-            return {"open": o, "high": h, "low": l, "close": c, "volume": v}
-        except Exception:
-            time.sleep(1 + deneme)
-    return None
+    """Günlük mumlar (veri katmanından; sağlayıcı veri/ altında seçilir)."""
+    try:
+        d = veri.mumlar(sembol, "1d", aralik, deneme=3)
+    except Exception:
+        return None
+    if len(d["c"]) < 60:
+        return None
+    return {"open": d["o"], "high": d["h"], "low": d["l"], "close": d["c"], "volume": d["v"]}
 
 
 # ---------------------------------------------------------- göstergeler
@@ -256,19 +212,10 @@ def yazdir(sonuclar):
           "sık yanılır; stop kullanın ve pozisyon büyüklüğünü sınırlayın.")
 
 
-def semboller_getir(piyasa):
-    if piyasa == "abd":
-        return list(ABD)
-    if piyasa == "bist100":
-        return [s + ".IS" for s in BIST100]
-    if piyasa == "hepsi":
-        return [s + ".IS" for s in BIST100] + ABD
-    return [s + ".IS" for s in BIST30]
-
-
 def main():
     p = argparse.ArgumentParser(description="Günlük al-sat hisse tarayıcı")
-    p.add_argument("--piyasa", choices=["bist", "bist100", "abd", "hepsi"], default="bist")
+    p.add_argument("--piyasa", choices=["sp500", "ndx", "ikisi"], default="ndx",
+                   help="Endeks (listeler kaynağından çekilir, bkz. endeksler.py)")
     p.add_argument("--hisse", nargs="*", help="Özel sembol listesi")
     p.add_argument("--csv", help="Sonuçları CSV'ye kaydet")
     a = p.parse_args()
@@ -276,7 +223,9 @@ def main():
     if a.hisse:
         semboller = a.hisse
     else:
-        semboller = semboller_getir(a.piyasa)
+        liste, tarih = endeksler.piyasa_listesi(a.piyasa)
+        semboller = [h["sembol"] for h in liste]
+        print(f"Liste: {tarih}", file=sys.stderr)
 
     print(f"{len(semboller)} hisse taranıyor...\n", file=sys.stderr)
     with ThreadPoolExecutor(max_workers=8) as ex:

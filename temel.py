@@ -1,55 +1,22 @@
 """
 Hisse karnesi (temel analiz)
 ----------------------------
-Nasdaq'ın herkese açık servisinden (api.nasdaq.com) özet, yıllık mali tablolar,
-çeyreklik hisse başı kâr (EPS) ve analist görüşü çekilir; temel oranlar hesaplanır.
+Özet, yıllık mali tablolar, çeyreklik hisse başı kâr (EPS) ve analist görüşü veri
+katmanından (veri.temel, varsayılan sağlayıcı: nasdaq.com) alınır; temel oranlar
+burada hesaplanır. Tutarlar tam dolar cinsindendir.
 
 Güçlü yön / dikkat kuralları us-stock-analysis skill'indeki "Red Flags" listesinden
 ve oran yorumlarından uyarlanmıştır (MIT, © 2026 TraderMonty):
   düşen marjlar, negatif/düşen serbest nakit akışı, gelir artmadan artan borç,
   zayıf nakit dönüşümü (faaliyet nakdi < net kâr), alacak/stokların gelirden hızlı artması,
   cari oran > 1,5 sağlıklı.
-Mali tablolarda tutarlar bin dolar cinsindendir.
 """
-import json
-import re
 import threading
 import time
-import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 
-UA = {"User-Agent": "Mozilla/5.0 (Macintosh) stock-screener/1.0",
-      "Accept": "application/json"}
+import veri
+
 _onbellek, _kilit = {}, threading.Lock()
-
-
-def _getir(yol):
-    req = urllib.request.Request("https://api.nasdaq.com/api/" + yol, headers=UA)
-    with urllib.request.urlopen(req, timeout=20) as r:
-        return json.load(r).get("data") or {}
-
-
-def _sayi(x):
-    """'$478,834,000' → 478834000.0 ; '48.7%' → 48.7 ; '--' / 'N/A' → None"""
-    if x is None:
-        return None
-    s = str(x).strip().replace("$", "").replace(",", "").replace("%", "")
-    if s in ("", "--", "N/A", "NA"):
-        return None
-    try:
-        return float(s)
-    except ValueError:
-        return None
-
-
-def _tablo(fin, ad):
-    """Mali tablo → {satır adı: [son yıl, önceki yıl, ...]} (bin $)"""
-    t = (fin or {}).get(ad) or {}
-    out = {}
-    for r in t.get("rows") or []:
-        out[r.get("value1")] = [_sayi(r.get(f"value{i}")) for i in range(2, 6)]
-    tarih = [(t.get("headers") or {}).get(f"value{i}") for i in range(2, 6)]
-    return out, tarih
 
 
 def _oran(a, b):
@@ -66,13 +33,7 @@ def karne(sembol, fiyat=None):
     if k and time.time() - k[0] < 6 * 3600:
         sonuc = dict(k[1])
     else:
-        s = sembol.replace("-", ".")
-        yollar = {"ozet": f"quote/{s}/summary?assetclass=stocks",
-                  "fin": f"company/{s}/financials?frequency=1",
-                  "eps": f"quote/{s}/eps", "analist": f"analyst/{s}/ratings"}
-        with ThreadPoolExecutor(4) as ex:
-            gelen = dict(zip(yollar, ex.map(lambda y: _guvenli(_getir, y), yollar.values())))
-        sonuc = _hesapla(gelen)
+        sonuc = _hesapla(veri.temel(sembol))
         if sonuc.get("bos"):
             raise RuntimeError("Bu hisse için temel veri bulunamadı")
         with _kilit:
@@ -82,36 +43,21 @@ def karne(sembol, fiyat=None):
     return sonuc
 
 
-def _guvenli(f, *a):
-    try:
-        return f(*a)
-    except Exception:
-        return {}
-
-
 def _hesapla(g):
-    oz = (g.get("ozet") or {}).get("summaryData") or {}
-    deger = lambda k: (oz.get(k) or {}).get("value")
-    gelir_t, tarih = _tablo(g.get("fin"), "incomeStatementTable")
-    bilanco, _ = _tablo(g.get("fin"), "balanceSheetTable")
-    nakit, _ = _tablo(g.get("fin"), "cashFlowTable")
-    eps = (g.get("eps") or {}).get("earningsPerShare") or []
-    if not oz and not gelir_t:
+    """g: veri katmanının ortak temel veri biçimi (bkz. veri/__init__.py)."""
+    oz = g.get("ozet") or {}
+    y = g.get("yillik") or {}
+    if not oz and not any(y.get(k) for k in y if k != "donemler"):
         return {"bos": True}
-
-    satis = gelir_t.get("Total Revenue") or []
-    net = gelir_t.get("Net Income") or []
-    brut = gelir_t.get("Gross Profit") or []
-    faal = gelir_t.get("Operating Income") or []
-    ocf = nakit.get("Net Cash Flow-Operating") or []
-    capex = nakit.get("Capital Expenditures") or []
-    ozk = bilanco.get("Total Equity") or []
-    kv_borc = bilanco.get("Short-Term Debt / Current Portion of Long-Term Debt") or []
-    uv_borc = bilanco.get("Long-Term Debt") or []
-    don_v = bilanco.get("Total Current Assets") or []
-    kv_y = bilanco.get("Total Current Liabilities") or []
-    alacak = bilanco.get("Net Receivables") or []
-    stok = bilanco.get("Inventory") or []
+    tarih = (y.get("donemler") or []) + [None, None]
+    satis, net = y.get("satis") or [], y.get("net_kar") or []
+    brut, faal = y.get("brut_kar") or [], y.get("faaliyet_kari") or []
+    ocf, capex = y.get("faaliyet_nakdi") or [], y.get("yatirim_harcamasi") or []
+    ozk, kv_borc, uv_borc = y.get("ozkaynak") or [], y.get("kv_borc") or [], y.get("uv_borc") or []
+    don_v, kv_y = y.get("donen_varlik") or [], y.get("kv_yukumluluk") or []
+    alacak, stok = y.get("alacak") or [], y.get("stok") or []
+    eps = g.get("eps") or []
+    an = g.get("analist") or {}
 
     def yil(l, i=0):
         return l[i] if len(l) > i else None
@@ -127,21 +73,20 @@ def _hesapla(g):
         a, b = yil(kv_borc, i), yil(uv_borc, i)
         return None if a is None and b is None else (a or 0) + (b or 0)
 
-    gecmis = [e for e in eps if e.get("type") == "PreviousQuarter"]
-    gelecek = [e for e in eps if e.get("type") == "UpcomingQuarter"]
-    ttm = sum(e.get("earnings") or 0 for e in gecmis[-4:]) if len(gecmis) >= 4 else None
-    ileri = sum(e.get("consensus") or 0 for e in gelecek[:4]) if len(gelecek) >= 4 else None
-    beat = sum(1 for e in gecmis[-4:] if e.get("earnings") is not None and e.get("consensus") is not None
-               and e["earnings"] >= e["consensus"])
+    gecmis = [e for e in eps if e.get("tur") == "gecmis"]
+    gelecek = [e for e in eps if e.get("tur") == "gelecek"]
+    ttm = sum(e.get("gerceklesen") or 0 for e in gecmis[-4:]) if len(gecmis) >= 4 else None
+    ileri = sum(e.get("beklenti") or 0 for e in gelecek[:4]) if len(gelecek) >= 4 else None
+    beat = sum(1 for e in gecmis[-4:] if e.get("gerceklesen") is not None and e.get("beklenti") is not None
+               and e["gerceklesen"] >= e["beklenti"])
 
     m = {
-        "borsa": deger("Exchange"), "sektor": deger("Sector"), "sanayi": deger("Industry"),
-        "piyasa_degeri": _sayi(deger("MarketCap")), "onceki_kapanis": _sayi(deger("PreviousClose")),
-        "hedef_fiyat": _sayi(deger("OneYrTarget")), "temettu_verimi": _sayi(deger("Yield")),
-        "yillik_temettu": _sayi(deger("AnnualizedDividend")),
-        "52h": deger("FiftTwoWeekHighLow"),
-        "analist": (g.get("analist") or {}).get("meanRatingType"),
-        "analist_ozet": (g.get("analist") or {}).get("ratingsSummary"),
+        "kaynak": g.get("kaynak", ""),
+        "borsa": oz.get("borsa"), "sektor": oz.get("sektor"), "sanayi": oz.get("sanayi"),
+        "piyasa_degeri": oz.get("piyasa_degeri"), "onceki_kapanis": oz.get("onceki_kapanis"),
+        "hedef_fiyat": oz.get("hedef_fiyat"), "temettu_verimi": oz.get("temettu_verimi"),
+        "yillik_temettu": oz.get("yillik_temettu"), "52h": oz.get("52h"),
+        "analist": an.get("gorus"), "analist_sayi": an.get("sayi"), "analist_ozet": an.get("ozet") or "",
         "donem": tarih[0], "onceki_donem": tarih[1],
         "satis": yil(satis), "satis_buyume": _degisim(satis), "net_kar": yil(net), "net_buyume": _degisim(net),
         "brut_marj": marj(brut, 0), "brut_marj_once": marj(brut, 1),
@@ -157,7 +102,7 @@ def _hesapla(g):
         "roe": _oran(yil(net), yil(ozk)) * 100 if (yil(ozk) or 0) > 0 and yil(net) is not None else None,
         "alacak_stok_degisim": _degisim([(yil(alacak) or 0) + (yil(stok) or 0), (yil(alacak, 1) or 0) + (yil(stok, 1) or 0)]),
         "eps_ttm": ttm, "eps_ileri": ileri, "eps_beat": beat if len(gecmis) >= 4 else None,
-        "eps_ceyrek": [{"donem": e.get("period"), "beklenti": e.get("consensus"), "gerceklesen": e.get("earnings")} for e in gecmis[-4:]],
+        "eps_ceyrek": [{"donem": e.get("donem"), "beklenti": e.get("beklenti"), "gerceklesen": e.get("gerceklesen")} for e in gecmis[-4:]],
     }
     m.update(_yorumla(m))
     return m

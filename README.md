@@ -10,6 +10,7 @@ S&P 500 ve Nasdaq-100 hisselerini teknik göstergelerle tarayıp her hisseye **A
 
 1. [Çalıştırma](#çalıştırma)
 2. [Veriler nereden geliyor?](#veriler-nereden-geliyor)
+   - [Veri sağlayıcısını değiştirmek](#veri-sağlayıcısını-değiştirmek)
 3. [AL / SAT sinyali ve stop / hedef nasıl hesaplanıyor?](#al--sat-sinyali-ve-stop--hedef-nasıl-hesaplanıyor)
 4. [Tablodaki sütunlar](#tablodaki-sütunlar)
 5. [Grafik](#grafik)
@@ -67,6 +68,36 @@ Ayrıntılar:
 - **Fiyatlar düzeltilmemiş fiyatlardır.** Hisse bölünmeleri Yahoo'da geriye dönük olarak düzeltilir, temettüler ise fiyattan düşülmez.
 - **Grafik periyotlarında ne kadar geçmiş var:** 15 dakika → son 60 gün, 1 saat → son 2 yıl, gün → son 5 yıl, hafta → son 20 yıl, ay → son 30 yıl.
 - Grafiklerdeki saatler borsanın yerel saatidir (New York).
+- Yukarıdaki fiyat, arama ve karne kaynakları **varsayılan** sağlayıcılardır; kod değiştirmeden başka bir sağlayıcıya geçilebilir (aşağıda).
+
+### Veri sağlayıcısını değiştirmek
+
+Fiyat, arama ve temel veri yalnızca [veri/](veri/) paketi üzerinden alınır. Tarayıcı, grafik, alarm, backtest, sepet araması ve karne verinin nereden geldiğini bilmez. Böylece Yahoo ya da Nasdaq yerine lisanslı bir sağlayıcıya geçmek için tek bir dosya yazmak yeterlidir.
+
+Üç görev ayrı ayrı seçilir:
+
+| Görev | Ne için | Varsayılan | Hazır seçenekler |
+|---|---|---|---|
+| `fiyat` | Tarama, grafik, alarm, backtest | `yahoo` | `yahoo`, `dosya` (kendi CSV dosyalarınız) |
+| `arama` | Üstteki arama kutusu (endeks dışı hisseler, ETF'ler) | `yahoo` | `yahoo` |
+| `temel` | Hisse karnesi | `nasdaq` | `nasdaq` |
+
+Seçim için proje klasörüne `veri_ayar.json` dosyası koyun (git'e girmez, API anahtarlarını burada tutabilirsiniz):
+
+```json
+{"fiyat": "dosya", "arama": "yahoo", "temel": "nasdaq",
+ "anahtarlar": {"saglayici_adi": "API-ANAHTARINIZ"}}
+```
+
+ya da ortam değişkenleri kullanın: `VERI_FIYAT=dosya python3 arayuz.py`. Ortam değişkeni dosyadaki ayarı geçersiz kılar. Ayar değişince sunucuyu yeniden başlatın.
+
+- **`dosya` sağlayıcısı** `veri_dosya/SEMBOL.csv` dosyalarını okur (`Date,Open,High,Low,Close,Volume`, tarih `YYYY-MM-DD`) ve ağa hiç çıkmaz. Lisanslı bir sağlayıcıdan indirdiğiniz veriyi bu şekilde kullanabilirsiniz. Haftalık ve aylık mumlar günlüklerden üretilir; gün içi grafik (15 dk, 1 saat) bu sağlayıcıda yoktur. Klasör `VERI_DOSYA_DIZIN` ile değiştirilebilir.
+- **Yeni sağlayıcı eklemek:** [veri/ornek.py](veri/ornek.py) şablonunu `veri/saglayici_adi.py` olarak kopyalayın, desteklediğiniz görevlerin fonksiyonlarını doldurun ve adını ayara yazın. Fonksiyonların döndürmesi gereken ortak biçim [veri/\_\_init\_\_.py](veri/__init__.py) dosyasının başında anlatılıyor (semboller `BRK.B` biçiminde, zaman borsa saatiyle, mali tablolar tam dolar).
+- **Kontrol:** `python3 -m veri.kontrol AAPL` seçili sağlayıcıları dener ve dönen verinin ortak biçime uyup uymadığını (sıralama, eksik alan, tutarsız mum, birim) raporlar.
+- Backtest önbelleği sağlayıcıya göre ayrı tutulur (`veri_onbellek/<sağlayıcı>/`; Yahoo'nunki doğrudan `veri_onbellek/` içinde). Karnenin altında verinin hangi kaynaktan geldiği yazar.
+- Hisse listeleri (S&P 500, Nasdaq-100) bu katmanın dışındadır; [endeksler.py](endeksler.py) dosyasından gelir.
+
+> Yahoo ve Nasdaq adresleri belgelenmemiş, kişisel kullanım içindir; ikisinin de kullanım koşulları verinin ticari kullanımına ve başkalarına gösterilmesine izin vermez. Projeyi ticari bir ürüne dönüştürecekseniz veriyi yeniden dağıtma (redistribution) izni veren lisanslı bir sağlayıcıya geçin.
 
 ---
 
@@ -409,6 +440,13 @@ finans-projesi/
 ├── backtest.py           # Geçmiş veride sinyal testi, portföy simülasyonu, stres testleri, karar
 ├── temel.py              # Hisse karnesi: nasdaq.com temel verileri ve kuralları
 ├── sepet.py              # Sepet (izleme listesi), kategoriler ve hisse arama
+├── veri/                 # Veri katmanı: fiyat / arama / temel veri sağlayıcıları
+│   ├── __init__.py       # Sağlayıcı seçimi ve ortak veri biçimi
+│   ├── yahoo.py          # Yahoo Finance (fiyat, arama) — varsayılan
+│   ├── nasdaq.py         # nasdaq.com (karne) — varsayılan
+│   ├── dosya.py          # Kendi CSV dosyalarınız (fiyat)
+│   ├── ornek.py          # Yeni sağlayıcı şablonu
+│   └── kontrol.py        # python3 -m veri.kontrol — sağlayıcı testi
 ├── web/
 │   ├── index.html        # Arayüz: sol menü, sayfalar (tarayıcı, sepet, backtest, alarmlar), grafik paneli
 │   ├── i18n.js           # Dil altyapısı (İngilizce / Türkçe), sayı biçimleri, sektör adları
@@ -421,7 +459,9 @@ finans-projesi/
 ├── veri_onbellek/        # (otomatik oluşur) backtest için günlük fiyatlar, silinebilir
 ├── endeks_onbellek.json  # (otomatik oluşur) indirilen hisse listeleri
 ├── alarmlar.json         # (otomatik oluşur) fiyat alarmları
-└── sepet.json            # (otomatik oluşur) sepet ve kategoriler
+├── sepet.json            # (otomatik oluşur) sepet ve kategoriler
+├── veri_ayar.json        # (isteğe bağlı) veri sağlayıcısı seçimi ve API anahtarları
+└── veri_dosya/           # (isteğe bağlı) dosya sağlayıcısı için CSV fiyatlar
 ```
 
 Sunucunun sağladığı servisler (yalnızca `127.0.0.1` üzerinden):
@@ -448,12 +488,13 @@ Sunucunun sağladığı servisler (yalnızca `127.0.0.1` üzerinden):
 Tarayıcıyı arayüz olmadan, terminalden de çalıştırabilirsiniz:
 
 ```bash
-python3 tarayici.py --piyasa abd            # sabit bir ABD hisse listesi (60 hisse)
+python3 tarayici.py                         # Nasdaq-100 (varsayılan)
+python3 tarayici.py --piyasa sp500          # S&P 500 (ya da ikisi: S&P 500 + Nasdaq-100)
 python3 tarayici.py --hisse AAPL MSFT NVDA  # yalnızca belirli hisseler
-python3 tarayici.py --piyasa abd --csv sonuc.csv
+python3 tarayici.py --piyasa sp500 --csv sonuc.csv
 ```
 
-Komut satırı sürümünde eski BIST seçenekleri (`--piyasa bist`, `bist100`, `hepsi`) hâlâ duruyor. Arayüz ise yalnızca ABD endekslerini (S&P 500, Nasdaq-100) gösteriyor.
+Hisse listeleri arayüzdekiyle aynıdır ve kaynağından çekilir (bkz. [Veriler nereden geliyor?](#veriler-nereden-geliyor)).
 
 ---
 
@@ -462,5 +503,5 @@ Komut satırı sürümünde eski BIST seçenekleri (`--piyasa bist`, `bist100`, 
 - Sinyaller yalnızca fiyat ve hacme dayanır. Bilanço, haberler, makroekonomik veriler ve değerleme hesaba katılmaz.
 - Kurallar ve eşikler (+4 / −3, 1,5 ve 3 ATR) sezgisel olarak seçildi. Backtest'te geçmiş 5 yılda bir avantaj göstermediler (bkz. [strateji araştırması](#strateji-araştırması-aralık-2026)).
 - Backtest evreni bugünkü endeks üyeleridir. Geçmişte endeksten çıkmış ya da batmış şirketler teste girmez (hayatta kalan yanlılığı). Bu yüzden gerçek sonuçlar muhtemelen daha kötüdür. Temettüler de hesaba katılmaz.
-- Veri kaynağı olan Yahoo Finance resmi bir servis değil. Erişim kesilirse tarama, grafik ve alarmlar çalışmaz.
+- Varsayılan veri kaynağı olan Yahoo Finance resmi bir servis değil. Erişim kesilirse tarama, grafik ve alarmlar çalışmaz; bu durumda başka bir sağlayıcıya geçilebilir (bkz. [Veri sağlayıcısını değiştirmek](#veri-sağlayıcısını-değiştirmek)).
 - Çizimler yalnızca bu tarayıcıda saklanır. Cihazlar arasında eşitlenmez.

@@ -8,25 +8,18 @@ Sepet sepet.json dosyasında tutulur:
 Yeni eklenen hissenin kategorisi verilmezse sektörüne göre otomatik seçilir
 (sektör adında bir kategori yoksa oluşturulur).
 
-Arama: önce S&P 500 / Nasdaq-100 listesinde (sembol ve şirket adı), sonra Yahoo Finance
-arama servisinde (yalnızca ABD borsalarındaki hisse ve ETF'ler).
+Arama: önce S&P 500 / Nasdaq-100 listesinde (sembol ve şirket adı), sonra veri katmanının
+arama sağlayıcısında (varsayılan Yahoo Finance; yalnızca ABD borsalarındaki hisse ve ETF'ler).
 """
 import json
 import os
 import threading
 import time
-import urllib.parse
-import urllib.request
 
 import endeksler
-import tarayici
+import veri
 
 DOSYA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sepet.json")
-ABD_BORSALARI = {"NYQ", "NMS", "NGM", "NCM", "NAS", "ASE", "PCX", "BTS", "NYS", "PNK"}
-# Yahoo sektör adları → S&P 500 listesindeki GICS adları (aynı sektör iki ayrı kategori olmasın)
-YAHOO_GICS = {"Technology": "Information Technology", "Consumer Defensive": "Consumer Staples",
-              "Consumer Cyclical": "Consumer Discretionary", "Financial Services": "Financials",
-              "Healthcare": "Health Care", "Basic Materials": "Materials"}
 _kilit = threading.Lock()
 _ara_onbellek = {}
 
@@ -170,11 +163,6 @@ def _listede(sembol):
     return {}
 
 
-def _sektor(x):
-    s = x.get("sectorDisp") or x.get("sector") or ""
-    return YAHOO_GICS.get(s, s)
-
-
 def ara(q, adet=10):
     """Sembol ya da şirket adıyla arar. Sonuç: [{sembol, ad, sektor, borsa, tur, kaynak}]."""
     q = str(q).strip()[:40]
@@ -201,33 +189,25 @@ def ara(q, adet=10):
         sonuc.append({"sembol": s, "ad": h["ad"], "sektor": h["sektor"], "borsa": h["borsa"],
                       "tur": "EQUITY", "kaynak": "endeks"})
 
-    # 2) Yahoo Finance (endeks dışı hisseler ve ETF'ler; endeks listesinde boş kalan sektörleri de tamamlar)
+    # 2) veri katmanının arama sağlayıcısı (varsayılan Yahoo Finance): endeks dışı hisseler ve
+    #    ETF'ler; endeks listesinde boş kalan sektörleri de tamamlar
     if len(sonuc) < adet or any(not h["sektor"] for h in sonuc):
         try:
-            url = "https://query2.finance.yahoo.com/v1/finance/search?" + urllib.parse.urlencode(
-                {"q": q, "quotesCount": 12, "newsCount": 0, "listsCount": 0, "enableFuzzyQuery": "false"})
-            req = urllib.request.Request(url, headers=tarayici.UA)
-            with urllib.request.urlopen(req, timeout=8) as r:
-                kotlar = json.load(r).get("quotes", [])
+            bulunan = veri.ara(q)
         except Exception:
-            kotlar = []
-        for x in kotlar:
-            ham = x.get("symbol") or ""
-            if (x.get("quoteType") not in ("EQUITY", "ETF") or x.get("exchange") not in ABD_BORSALARI
-                    or "." in ham or "=" in ham or "^" in ham):
-                continue
-            s = sembol_duzelt(ham)
+            bulunan = []
+        kaynak = veri.ayarlar()["arama"]
+        for x in bulunan:
+            s = sembol_duzelt(x["sembol"])
             if s in gorulen:
                 for h in sonuc:
-                    if h["sembol"] == s and not h["sektor"]:
-                        h["sektor"] = _sektor(x)
+                    if h["sembol"] == s and not h["sektor"] and x.get("sektor") != "ETF":
+                        h["sektor"] = x.get("sektor") or ""
                 continue
             if len(sonuc) >= adet:
                 continue
             gorulen.add(s)
-            sonuc.append({"sembol": s, "ad": x.get("longname") or x.get("shortname") or s,
-                          "sektor": _sektor(x) or ("ETF" if x.get("quoteType") == "ETF" else ""),
-                          "borsa": x.get("exchDisp") or x.get("exchange") or "", "tur": x["quoteType"],
-                          "kaynak": "yahoo"})
+            sonuc.append({"sembol": s, "ad": x.get("ad") or s, "sektor": x.get("sektor") or "",
+                          "borsa": x.get("borsa") or "", "tur": x.get("tur") or "EQUITY", "kaynak": kaynak})
     _ara_onbellek[anahtar] = (time.time(), sonuc)
     return sonuc

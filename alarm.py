@@ -14,10 +14,9 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.request
 import uuid
 
-import tarayici
+import veri
 
 DOSYA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "alarmlar.json")
 KONTROL_SN = 30
@@ -48,13 +47,8 @@ def liste():
 
 
 def guncel_fiyat(sembol):
-    """Son işlem fiyatı (Yahoo 'regularMarketPrice', normal seans)."""
-    url = (f"https://query1.finance.yahoo.com/v8/finance/chart/"
-           f"{sembol.replace('.', '-')}?range=1d&interval=1m")
-    req = urllib.request.Request(url, headers=tarayici.UA)
-    with urllib.request.urlopen(req, timeout=15) as r:
-        meta = json.load(r)["chart"]["result"][0]["meta"]
-    return float(meta["regularMarketPrice"])
+    """Son işlem fiyatı (normal seans; veri katmanından)."""
+    return veri.son_fiyat(sembol)
 
 
 def _yon(fiyat, guncel):

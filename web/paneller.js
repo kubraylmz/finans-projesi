@@ -52,7 +52,7 @@
       "kr.gorus.Sell": "Sell", "kr.gorus.Strong Sell": "Strong sell",
       "kr.analistSayi": (p) => `Based on ${p.n} analyst recommendation${p.n == 1 ? "" : "s"}`,
       "kr.hedef": "1-year price target",
-      "kr.kaynak": "Source: nasdaq.com (summary, annual financial statements, EPS, analyst ratings). EPS figures may be the company's adjusted (non-GAAP) numbers. Rules adapted from the red-flag list of the us-stock-analysis skill. Not investment advice.",
+      "kr.kaynak": (p) => `Source: ${p.k} (summary, annual financial statements, EPS, analyst ratings). EPS figures may be the company's adjusted (non-GAAP) numbers. Rules adapted from the red-flag list of the us-stock-analysis skill. Not investment advice.`,
       // güçlü yön / dikkat maddeleri (temel.py kodları)
       "kr.tur.brut": "Gross", "kr.tur.faaliyet": "Operating", "kr.tur.net": "Net",
       "kr.m.satis_artti": (p) => `Revenue up ${Y(p.v)} year over year`,
@@ -126,7 +126,7 @@
       "kr.gorus.Sell": "Sat", "kr.gorus.Strong Sell": "Güçlü sat",
       "kr.analistSayi": (p) => `${p.n} analistin önerisine göre`,
       "kr.hedef": "1 yıllık hedef fiyat",
-      "kr.kaynak": "Kaynak: nasdaq.com (özet, yıllık mali tablolar, EPS, analist). EPS değerleri şirketin düzeltilmiş (adjusted, GAAP dışı) rakamları olabilir. Kurallar us-stock-analysis skill'indeki kırmızı bayrak listesinden uyarlandı. Yatırım tavsiyesi değildir.",
+      "kr.kaynak": (p) => `Kaynak: ${p.k} (özet, yıllık mali tablolar, EPS, analist). EPS değerleri şirketin düzeltilmiş (adjusted, GAAP dışı) rakamları olabilir. Kurallar us-stock-analysis skill'indeki kırmızı bayrak listesinden uyarlandı. Yatırım tavsiyesi değildir.`,
       "kr.tur.brut": "Brüt", "kr.tur.faaliyet": "Faaliyet", "kr.tur.net": "Net",
       "kr.m.satis_artti": (p) => `Satışlar yıllık ${Y(p.v)} arttı`,
       "kr.m.satis_azaldi": (p) => `Satışlar yıllık ${Y(p.v)} azaldı`,
@@ -300,9 +300,8 @@
     const yz = (v, d = 1) => yok(v) ? "—" : `<span class="${v > 0 ? "art" : v < 0 ? "eks" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${yuzdeYaz(Math.abs(v), d)}</span>`;
     const marj = (a, b) => yok(a) ? "—" : `${yuzdeYaz(a, 1)}${!yok(b) ? ` <small class="${a >= b ? "art" : "eks"}">${a >= b ? "▲" : "▼"} ${yuzdeYaz(b, 1)}</small>` : ""}`;
     const satir = (e, d, ip = "") => `<div class="yk-satir" ${ip ? `title="${kac(ip)}"` : ""}><span>${e}</span><b>${d}</b></div>`;
-    const bin = (v) => (v === null || v === undefined ? null : v * 1000);   // nasdaq mali tabloları bin $ cinsinden
     const an = typeof m.analist_ozet === "string" ? m.analist_ozet : "";
-    const anSayi = an.match(/^Based on (\d+) analysts? offering recommendations for /);
+    const anSayi = m.analist_sayi ?? (an.match(/^Based on (\d+) analysts? /) || [])[1];
     const gorus = m.analist ? (t("kr.gorus." + m.analist) !== "kr.gorus." + m.analist ? t("kr.gorus." + m.analist) : m.analist) : "—";
     const guclu = m.guclu || [], dikkat = m.dikkat || [];
     $("#yanIcerik").innerHTML = `
@@ -316,14 +315,14 @@
       ${satir(t("kr.temettu"), m.temettu_verimi ? yuzdeYaz(m.temettu_verimi, 2) : "—")}
       ${satir(t("kr.52h"), kac(m["52h"] || "—"))}
       <h4>${t("kr.buyume")} <small>${t("kr.buyume.not")}</small></h4>
-      ${satir(t("kr.satis"), `${buyuk(bin(m.satis))} ${yz(m.satis_buyume)}`)}
-      ${satir(t("kr.netKar"), `${buyuk(bin(m.net_kar))} ${yz(m.net_buyume)}`)}
+      ${satir(t("kr.satis"), `${buyuk(m.satis)} ${yz(m.satis_buyume)}`)}
+      ${satir(t("kr.netKar"), `${buyuk(m.net_kar)} ${yz(m.net_buyume)}`)}
       ${satir(t("kr.brutMarj"), marj(m.brut_marj, m.brut_marj_once))}
       ${satir(t("kr.faaliyetMarj"), marj(m.faaliyet_marj, m.faaliyet_marj_once))}
       ${satir(t("kr.netMarj"), marj(m.net_marj, m.net_marj_once))}
       ${satir(t("kr.roe"), !yok(m.roe) ? yuzdeYaz(m.roe, 1) : m.ozk_negatif ? t("kr.ozkNegatif") : "—")}
       <h4>${t("kr.nakit")}</h4>
-      ${satir(t("kr.fcf"), `${buyuk(bin(m.fcf))}${!yok(m.fcf_marj) ? ` <small>${t("kr.fcfMarj", { v: m.fcf_marj })}</small>` : ""}`)}
+      ${satir(t("kr.fcf"), `${buyuk(m.fcf)}${!yok(m.fcf_marj) ? ` <small>${t("kr.fcfMarj", { v: m.fcf_marj })}</small>` : ""}`)}
       ${satir(t("kr.nakitDonusum"), m.nakit_donusum ? sayi(m.nakit_donusum, 2) + "×" : "—", t("kr.nakitDonusum.ipucu"))}
       ${satir(t("kr.cariOran"), m.cari_oran ? sayi(m.cari_oran, 2) : "—", t("kr.cariOran.ipucu"))}
       ${satir(t("kr.borcOzk"), !yok(m.borc_ozk) ? sayi(m.borc_ozk, 2) : m.ozk_negatif ? t("kr.ozkNegatif") : "—")}
@@ -333,9 +332,9 @@
           return `<tr><td>${kac(e.donem)}</td><td>${dolar(e.beklenti)}</td><td>${dolar(e.gerceklesen)}</td><td class="${ok ? "art" : ok === false ? "eks" : ""}">${ok ? t("kr.asti") : ok === false ? t("kr.kacirdi") : ""}</td></tr>`; }).join("")}</table>` : `<div class="not">${t("kr.veriYok")}</div>`}
       <h4>${t("kr.analist")}</h4>
       ${satir(t("kr.gorus"), kac(gorus))}
-      ${an ? `<div class="not">${kac(anSayi ? t("kr.analistSayi", { n: anSayi[1] }) : an)}</div>` : ""}
+      ${an ? `<div class="not">${kac(anSayi ? t("kr.analistSayi", { n: anSayi }) : an)}</div>` : ""}
       ${satir(t("kr.hedef"), `${dolar(m.hedef_fiyat)} ${!yok(m.hedef_uzaklik) ? yz(m.hedef_uzaklik) : ""}`)}
-      <div class="not" style="margin-top:12px">${t("kr.kaynak")}</div>`;
+      <div class="not" style="margin-top:12px">${t("kr.kaynak", { k: kac(m.kaynak || "nasdaq.com") })}</div>`;
   }
 
   // ------------------------------------------------------------ kart aç/kapa

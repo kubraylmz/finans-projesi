@@ -8,13 +8,13 @@ Tarayıcıda otomatik açılır (http://127.0.0.1:8765). Kapatmak için terminal
 Hisse listeleri elle seçilmez, kaynağından çekilir (bkz. endeksler.py):
   S&P 500   → Wikipedia (S&P Dow Jones değişiklikleriyle güncel)
   Nasdaq-100 → nasdaq.com
-Grafikler kendi çizdiğimiz grafiktir (web/grafik.js); fiyat verisi Yahoo Finance.
+Grafikler kendi çizdiğimiz grafiktir (web/grafik.js). Fiyat, arama ve temel veri veri/
+paketinden gelir (varsayılan Yahoo Finance + nasdaq.com; sağlayıcı ayarla değiştirilir).
 """
 import json
 import os
 import threading
 import time
-import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,6 +26,7 @@ import endeksler
 import sepet
 import temel
 import tarayici
+import veri
 
 PORT = 8765
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -37,7 +38,7 @@ STATIK = {"/": ("index.html", "text/html; charset=utf-8"),
           "/i18n.js": ("i18n.js", "application/javascript; charset=utf-8"),
           "/sepet.js": ("sepet.js", "application/javascript; charset=utf-8")}
 # periyot → (Yahoo interval, range)
-PERIYOT = {"15m": ("15m", "60d"), "1h": ("60m", "730d"), "D": ("1d", "5y"),
+PERIYOT = {"15m": ("15m", "60d"), "1h": ("1h", "730d"), "D": ("1d", "5y"),
            "W": ("1wk", "20y"), "M": ("1mo", "30y")}
 grafik_onbellek = {}
 analiz_onbellek = {}                # sembol → (zaman, sonuç); sepet sayfası için 2 dk
@@ -48,7 +49,7 @@ kilit = threading.Lock()
 
 
 def tek_analiz(h):
-    r = tarayici.analiz(h["sembol"].replace(".", "-"))  # Yahoo: BRK.B → BRK-B
+    r = tarayici.analiz(h["sembol"])
     if r:
         r.update(sembol=h["sembol"], ad=h["ad"], sektor=h["sektor"] or "—",
                  tv=f'{h["borsa"]}:{h["sembol"]}' if h["borsa"] else h["sembol"])
@@ -64,7 +65,7 @@ def sepet_analizi():
         if k and time.time() - k[0] < 120:
             return h["sembol"], k[1]
         try:
-            r = tarayici.analiz(h["sembol"].replace(".", "-"))
+            r = tarayici.analiz(h["sembol"])
         except Exception:
             r = None
         if r:
@@ -81,20 +82,8 @@ def grafik_verisi(sembol, periyot):
     if kayit and time.time() - kayit[0] < 120:
         return kayit[1]
     aralik, menzil = PERIYOT[periyot]
-    url = (f"https://query1.finance.yahoo.com/v8/finance/chart/"
-           f"{sembol.replace('.', '-')}?range={menzil}&interval={aralik}")
-    req = urllib.request.Request(url, headers=tarayici.UA)
-    with urllib.request.urlopen(req, timeout=20) as r:
-        res = json.load(r)["chart"]["result"][0]
-    ofset = res["meta"].get("gmtoffset", 0)
-    q = res["indicators"]["quote"][0]
-    d = {"t": [], "o": [], "h": [], "l": [], "c": [], "v": []}
-    for t, o, h, l, c, v in zip(res["timestamp"], q["open"], q["high"], q["low"],
-                                q["close"], q["volume"]):
-        if None in (o, h, l, c):
-            continue
-        for k, x in zip("tohlcv", (t + ofset, o, h, l, c, v or 0)):
-            d[k].append(round(x, 4) if k in "ohlc" else x)
+    m = veri.mumlar(sembol, aralik, menzil)
+    d = {"t": m["t"], "v": m["v"], **{k: [round(x, 4) for x in m[k]] for k in "ohlc"}}
     d.update(periyot=periyot, gun_ici=periyot in ("15m", "1h"))
     grafik_onbellek[anahtar] = (time.time(), d)
     return d
