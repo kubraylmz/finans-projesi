@@ -24,6 +24,7 @@ S&P 500 ve Nasdaq-100 hisselerini teknik göstergelerle tarayıp her hisseye **A
 13. [Dosya yapısı](#dosya-yapısı)
 14. [Komut satırından kullanım](#komut-satırından-kullanım)
 15. [Sınırlamalar](#sınırlamalar)
+16. [Lisans](#lisans)
 
 ---
 
@@ -505,3 +506,13 @@ Hisse listeleri arayüzdekiyle aynıdır ve kaynağından çekilir (bkz. [Verile
 - Backtest evreni bugünkü endeks üyeleridir. Geçmişte endeksten çıkmış ya da batmış şirketler teste girmez (hayatta kalan yanlılığı). Bu yüzden gerçek sonuçlar muhtemelen daha kötüdür. Temettüler de hesaba katılmaz.
 - Varsayılan veri kaynağı olan Yahoo Finance resmi bir servis değil. Erişim kesilirse tarama, grafik ve alarmlar çalışmaz; bu durumda başka bir sağlayıcıya geçilebilir (bkz. [Veri sağlayıcısını değiştirmek](#veri-sağlayıcısını-değiştirmek)).
 - Çizimler yalnızca bu tarayıcıda saklanır. Cihazlar arasında eşitlenmez.
+
+---
+
+## Lisans
+
+Kod [MIT lisansı](LICENSE) ile dağıtılır: telif notu korunduğu sürece herkes kullanabilir, değiştirebilir ve dağıtabilir.
+
+- `.claude/skills/` altındaki skill'ler kendi sahiplerinin MIT lisanslarıyla gelir (her klasördeki `LICENSE` dosyası).
+- **Lisans yalnızca kodu kapsar, veriyi kapsamaz.** Yahoo Finance, Nasdaq ve diğer sağlayıcıların verisi kendi kullanım koşullarına tabidir. Projeyi çalıştıran herkes veriyi kendi adına çeker; ticari kullanım ya da veriyi başkalarına gösterme için uygun lisanslı bir sağlayıcı seçmek kullanıcının sorumluluğundadır (bkz. [Veri sağlayıcısını değiştirmek](#veri-sağlayıcısını-değiştirmek)).
+- Bu yazılım yatırım tavsiyesi vermez.
