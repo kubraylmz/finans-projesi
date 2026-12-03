@@ -1,6 +1,69 @@
-# ABD Hisse Tarayıcı
+# US Stock Scanner · ABD Hisse Tarayıcı
+
+**English** · [Türkçe](#türkçe)
+
+A self-hosted stock scanner for US equities with its own charting engine, drawing tools, price alerts, a watchlist, company scorecards and an honest backtester. Pure Python standard library on the server, plain JavaScript in the browser: no packages to install, no accounts, nothing leaves your machine except the market-data requests.
+
+![Scanner](docs/ekran/tarayici.png)
+
+> ⚠️ **For education and research only. Not investment advice.** The signals come from simple technical rules and are often wrong. In our own backtests none of the strategies reliably beat simply holding SPY (see [what the backtests say](#what-the-backtests-say)).
+
+### Features
+
+- **Scanner** – scores every S&P 500 and Nasdaq-100 stock (lists pulled from their sources, never hand-picked) with SMA 20/50/200, RSI, MACD, Bollinger Bands, volume and ATR, and gives a BUY / HOLD / SELL signal with an ATR-based stop and target. Every signal explains itself ("uptrend; MACD bullish cross; …").
+- **Charts** – a candlestick engine written from scratch (canvas): 15m / 1h / daily / weekly / monthly, SMA, Bollinger, EMA 5/22 trend ribbon and crossovers, volume, RSI, MACD, zoom and pan.
+- **Drawing tools** – trend lines, rays, channels, horizontal levels, Fibonacci retracement and extension, XABCD / ABCD / head-and-shoulders / Elliott patterns, long/short position boxes, ruler, text and icons. Drawings are saved per symbol.
+- **Price alerts** – set from the chart or the alerts page; checked every 30 seconds, delivered as macOS notifications.
+- **Watchlist** – save stocks into categories (auto-categorised by sector, or your own), add notes, drag between categories; cards show price, daily change, a 60-day sparkline, signal and RSI.
+- **Search** – find any US stock or ETF by company name or ticker (`/` shortcut).
+- **Scorecard** – revenue growth, margins, free cash flow, liquidity, leverage, ROE, EPS surprises, P/E and analyst consensus, with strengths and red flags highlighted.
+- **Position sizer** – fixed-fractional, ATR-based and half-Kelly sizing.
+- **Backtester** – five strategies, next-day-open entries, stop-first intrabar rule, trading costs, portfolio simulation vs. SPY, stress tests, a parameter-sensitivity grid and a verdict that refuses to call a strategy deployable if it trails SPY.
+- **English and Turkish UI** – switch in the sidebar; numbers and dates follow the language.
+- **Swappable data layer** – Yahoo Finance and nasdaq.com by default; switch to a licensed provider or your own CSV files with one setting ([details](#veri-sağlayıcısını-değiştirmek)).
+
+| Chart, drawings and scorecard | Watchlist |
+|---|---|
+| ![Chart](docs/ekran/grafik.png) | ![Watchlist](docs/ekran/sepet.png) |
+| **Search by name** | **Backtest vs. SPY** |
+| ![Search](docs/ekran/arama.png) | ![Backtest](docs/ekran/backtest.png) |
+
+### Quick start
+
+Requires **Python 3.9+** and an internet connection. Nothing to install.
+
+```bash
+git clone https://github.com/kubraylmz/finans-projesi.git
+cd finans-projesi
+python3 arayuz.py
+```
+
+Your browser opens **http://127.0.0.1:8765**. Pick S&P 500 or Nasdaq-100 to scan (about a minute for ~500 stocks), click any row to open its chart. The server only listens on `127.0.0.1`. Price alerts use macOS notifications; everything else works on any OS.
+
+Command line: `python3 tarayici.py --piyasa sp500` or `python3 tarayici.py --hisse AAPL MSFT`.
+
+### What the backtests say
+
+Five strategies were tested on today's S&P 500 members with fixed, pre-chosen settings: select on 2017–2022, validate once on 2023–2026. **None beat buy-and-hold SPY in both periods.** The scanner's own BUY rule showed roughly zero edge per trade on the S&P 500, and the best-looking result (12-1 month stock momentum) turned out to be survivorship bias. The backtest screenshot above (Nasdaq-100, 2021–2026) is a typical outcome: about the same annual return as SPY (10.97% vs. 10.02%) with a much deeper drawdown (−38.5% vs. −25.4%), so the verdict is "Needs refinement". The tool is useful for studying signals, not for promising returns. Full write-up (Turkish): [Strateji araştırması](#strateji-araştırması-aralık-2026).
+
+### Data and licensing
+
+- The code is [MIT licensed](LICENSE). The bundled skills under `.claude/skills/` keep their own MIT licenses.
+- Market data is **not** covered by that licence. The default sources (Yahoo Finance, nasdaq.com) are undocumented endpoints meant for personal use; their terms don't allow commercial use or redistribution. If you build a product on this, plug in a licensed provider through the [data layer](veri/).
+
+### Support
+
+If the project is useful to you, you can support it through [GitHub Sponsors](https://github.com/sponsors/kubraylmz). Sponsorship is a donation: it does not buy signals, advice or data.
+
+The detailed documentation below is in Turkish.
+
+---
+
+## Türkçe
 
 S&P 500 ve Nasdaq-100 hisselerini teknik göstergelerle tarayıp her hisseye **AL / BEKLE / SAT** sinyali, puan, stop ve hedef fiyatı veren bir araç. Bir hisseye tıklayınca çizim araçları olan bir mum grafiği açılır. Grafikten fiyat alarmı kurulabilir, pozisyon büyüklüğü hesaplanabilir ve şirketin temel verilerine (karne) bakılabilir. **Backtest** sayfası sinyal kurallarını geçmiş 3–9 yılda dener. Hisseleri kendi sepetinize kategorilerle kaydedebilirsiniz. Arayüz İngilizce ve Türkçe çalışır.
+
+![Sepetim — Türkçe arayüz](docs/ekran/sepet_tr.png)
 
 > ⚠️ **Eğitim ve araştırma amaçlıdır, yatırım tavsiyesi değildir.** Sinyaller basit teknik kurallardan üretilir ve sık yanılır. Stop kullanın, pozisyon büyüklüğünü sınırlayın.
 
@@ -456,6 +519,7 @@ finans-projesi/
 │   ├── cizim.js          # Çizim araçları ve alarm çizgileri
 │   ├── backtest.js       # Backtest sayfası: form, sonuç ekranı, sermaye eğrisi
 │   └── paneller.js       # Grafik panelindeki Pozisyon ve Karne kartları
+├── docs/ekran/           # README'deki ekran görüntüleri
 ├── .claude/skills/       # Claude Code skill'leri (lisanslarıyla, bkz. "Kullanılan skill'lerin kaynakları")
 ├── veri_onbellek/        # (otomatik oluşur) backtest için günlük fiyatlar, silinebilir
 ├── endeks_onbellek.json  # (otomatik oluşur) indirilen hisse listeleri
