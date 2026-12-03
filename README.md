@@ -516,3 +516,7 @@ Kod [MIT lisansı](LICENSE) ile dağıtılır: telif notu korunduğu sürece her
 - `.claude/skills/` altındaki skill'ler kendi sahiplerinin MIT lisanslarıyla gelir (her klasördeki `LICENSE` dosyası).
 - **Lisans yalnızca kodu kapsar, veriyi kapsamaz.** Yahoo Finance, Nasdaq ve diğer sağlayıcıların verisi kendi kullanım koşullarına tabidir. Projeyi çalıştıran herkes veriyi kendi adına çeker; ticari kullanım ya da veriyi başkalarına gösterme için uygun lisanslı bir sağlayıcı seçmek kullanıcının sorumluluğundadır (bkz. [Veri sağlayıcısını değiştirmek](#veri-sağlayıcısını-değiştirmek)).
 - Bu yazılım yatırım tavsiyesi vermez.
+
+## Destek
+
+Proje işinize yaradıysa [GitHub Sponsors](https://github.com/sponsors/kubraylmz) üzerinden destek olabilirsiniz. Sponsorluk bir bağıştır; karşılığında yatırım tavsiyesi, sinyal ya da veri verilmez.
