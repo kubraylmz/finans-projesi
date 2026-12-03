@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Yerel önbellek ve kişisel veriler
+veri_onbellek/
+endeks_onbellek.json
+sepet.json
+alarmlar.json
+*.tmp
+
+# Claude Code yerel ayarları
+.claude/settings.local.json
+
+.DS_Store

@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>US Stock Scanner</title>
+<style>
+:root{--bg:#0b0e14;--yuzey:#10141c;--kart:#151a24;--kart2:#1b2130;--cizgi:#232a39;--cizgi2:#2f3749;
+--yazi:#e8ebf1;--soluk:#8c94a8;--soluk2:#5e6679;--al:#22c55e;--sat:#ef4444;--bekle:#eab308;--mavi:#4f7cff;--mavi2:#3d68f0;
+--turuncu:#ff9800;--yaricap:12px;--golge:0 10px 30px rgba(0,0,0,.35)}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--yazi);-webkit-font-smoothing:antialiased}
+button{background:var(--kart2);color:var(--yazi);border:1px solid var(--cizgi);padding:8px 14px;border-radius:9px;cursor:pointer;font:inherit;transition:background .15s,border-color .15s,color .15s}
+button:hover{border-color:var(--cizgi2);background:#222a3b}
+button.aktif{background:var(--mavi);border-color:var(--mavi);color:#fff}
+button.birincil{background:var(--mavi);border-color:var(--mavi);color:#fff;font-weight:600}
+button.birincil:hover{background:var(--mavi2)}
+button.hayalet{background:transparent;border-color:transparent;color:var(--soluk)}
+button.hayalet:hover{background:var(--kart2);color:var(--yazi)}
+button:disabled{opacity:.5;cursor:wait}
+input,select{background:var(--kart);color:var(--yazi);border:1px solid var(--cizgi);padding:8px 12px;border-radius:9px;font:inherit;outline:none;transition:border-color .15s}
+input:focus,select:focus{border-color:var(--mavi)}
+input[type=checkbox]{width:auto;padding:0;margin:0;accent-color:var(--mavi)}
+.not{color:var(--soluk);font-size:12px;line-height:1.5}
+.art{color:var(--al)}.eks{color:var(--sat)}
+.num{font-variant-numeric:tabular-nums}
+.bos{padding:60px 20px;text-align:center;color:var(--soluk)}
+.uyari{color:var(--soluk2);font-size:12px;margin-top:18px}
+kbd{font:11px ui-monospace,monospace;color:var(--soluk);border:1px solid var(--cizgi2);border-radius:5px;padding:1px 6px}
+
+/* ---------------- düzen: sol menü + içerik */
+#uygulama{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+#yan{position:sticky;top:0;height:100vh;background:var(--yuzey);border-right:1px solid var(--cizgi);display:flex;flex-direction:column;padding:18px 12px}
+.marka{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;padding:4px 10px 22px}
+.logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#4f7cff,#22c55e);display:grid;place-items:center;color:#fff;font-size:15px;flex:none}
+#yan nav{display:flex;flex-direction:column;gap:3px}
+#yan nav button{display:flex;align-items:center;gap:12px;width:100%;background:transparent;border:0;color:var(--soluk);padding:10px 12px;font-weight:500;text-align:left}
+#yan nav button:hover{background:var(--kart2);color:var(--yazi)}
+#yan nav button.aktif{background:rgba(79,124,255,.14);color:#fff}
+#yan nav button.aktif svg{color:var(--mavi)}
+#yan nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#yan nav em{margin-left:auto;font-style:normal;font-size:11px;font-weight:700;background:var(--kart2);color:var(--soluk);border-radius:999px;padding:1px 8px;min-width:22px;text-align:center}
+#yan nav em.dolu{background:var(--turuncu);color:#000}
+#yan nav em:empty{display:none}
+.yan-alt{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding:0 6px}
+.segment{display:inline-flex;background:var(--kart);border:1px solid var(--cizgi);border-radius:10px;padding:3px;gap:2px}
+.segment button{border:0;background:transparent;padding:6px 14px;border-radius:7px;color:var(--soluk);font-weight:500}
+.segment button:hover{color:var(--yazi);background:var(--kart2)}
+.segment button.aktif{background:var(--mavi);color:#fff}
+.dil-sec{display:flex;align-items:center;gap:10px;color:var(--soluk);font-size:12px}
+.dil-sec .segment button{padding:4px 12px;font-size:12px}
+#ana{min-width:0;display:flex;flex-direction:column}
+#ust{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:20px;padding:16px 28px;background:rgba(11,14,20,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--cizgi)}
+#ust h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.01em}
+#ust .not{font-size:13px}
+.sayfa{padding:22px 28px 40px}
+.sayfa[hidden]{display:none}
+
+/* ---------------- genel arama */
+#aramaKutu{margin-left:auto;position:relative;width:min(440px,45vw)}
+#aramaKutu svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;stroke:var(--soluk);fill:none;stroke-width:2}
+#genelAra{width:100%;padding:10px 40px 10px 38px;background:var(--kart);border-radius:11px}
+#aramaKutu kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%)}
+#aramaSonuc{position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--kart);border:1px solid var(--cizgi2);border-radius:12px;box-shadow:var(--golge);overflow:hidden;display:none;z-index:20;max-height:70vh;overflow-y:auto}
+#aramaSonuc.acik{display:block}
+.ar-satir{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--cizgi)}
+.ar-satir:last-child{border-bottom:0}
+.ar-satir:hover,.ar-satir.secili{background:var(--kart2)}
+.ar-sembol{font-weight:700;min-width:64px}
+.ar-bilgi{flex:1;min-width:0}
+.ar-bilgi div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ar-bilgi .not{font-size:11.5px}
+.ar-satir button{padding:5px 10px;font-size:12px;flex:none}
+.ar-satir .sepette{color:var(--bekle);border-color:transparent;background:transparent;cursor:default}
+
+/* ---------------- tarayıcı */
+.arac-satir{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.ilerleme{height:4px;background:var(--cizgi);border-radius:3px;overflow:hidden;margin-bottom:16px;display:none}
+.ilerleme div{height:100%;background:linear-gradient(90deg,var(--mavi),#7aa0ff);width:0;transition:width .25s}
+.kartlar{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.kart{background:var(--kart);border:1px solid var(--cizgi);border-radius:var(--yaricap);padding:14px 18px;cursor:pointer;transition:border-color .15s,transform .15s}
+.kart:hover{border-color:var(--cizgi2);transform:translateY(-1px)}
+.kart.secili{border-color:var(--mavi);box-shadow:0 0 0 1px var(--mavi) inset}
+.kart .e{color:var(--soluk);font-size:12px;font-weight:500;display:flex;align-items:center;gap:8px}
+.kart .e i{width:8px;height:8px;border-radius:50%}
+.kart .s{font-size:28px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.kart .a{color:var(--soluk2);font-size:12px}
+.filtre-satir{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.filtre-satir input[type=search]{width:240px}
+.anahtar{display:flex;align-items:center;gap:7px;color:var(--soluk);font-size:13px;cursor:pointer;user-select:none}
+.tablo-kap{background:var(--kart);border:1px solid var(--cizgi);border-radius:var(--yaricap);overflow:auto;max-height:calc(100vh - 330px);min-height:220px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--cizgi);white-space:nowrap;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:#181e2a;color:var(--soluk);font-weight:600;cursor:pointer;user-select:none;font-size:12px;z-index:1}
+th:hover{color:var(--yazi)}
+#tablo th:nth-child(-n+4),#tablo td:nth-child(-n+4){text-align:left}
+#tablo th:first-child,#tablo td:first-child{width:36px;padding-right:0}
+td.ad{max-width:230px;overflow:hidden;text-overflow:ellipsis;color:var(--soluk)}
+#tablo tbody tr{cursor:pointer}
+#tablo tbody tr:hover{background:#1a2030}
+.yildiz{background:transparent;border:0;padding:2px 4px;font-size:16px;color:var(--soluk2);line-height:1}
+.yildiz:hover{background:transparent;color:var(--bekle)}
+.yildiz.dolu{color:var(--bekle)}
+.rozet{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:11.5px;letter-spacing:.02em}
+.AL{background:rgba(34,197,94,.14);color:var(--al)}
+.SAT{background:rgba(239,68,68,.14);color:var(--sat)}
+.BEKLE{background:rgba(234,179,8,.12);color:var(--bekle)}
+.bos-durum{padding:70px 20px;text-align:center}
+.bos-durum .ikon{font-size:38px;margin-bottom:10px}
+.bos-durum h3{margin:0 0 8px;font-size:17px}
+.bos-durum p{color:var(--soluk);max-width:520px;margin:0 auto 18px}
+.bos-durum .dugmeler{display:flex;gap:10px;justify-content:center}
+
+/* ---------------- sepet */
+.kategori{margin-bottom:26px}
+.kat-ust{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.kat-ust h3{margin:0;font-size:15px}
+.kat-ust .say{color:var(--soluk);font-size:12px;background:var(--kart2);border-radius:999px;padding:1px 9px}
+.kat-ust .ort{font-size:12px}
+.kat-ust .kat-btn{margin-left:auto;display:flex;gap:4px;opacity:.6}
+.kategori:hover .kat-btn{opacity:1}
+.kat-btn button{padding:4px 9px;font-size:12px}
+.hisse-izgara{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;min-height:60px;border-radius:var(--yaricap);transition:background .15s}
+.hisse-izgara.surukle-ustu{background:rgba(79,124,255,.08);outline:1px dashed var(--mavi)}
+.hisse-kart{background:var(--kart);border:1px solid var(--cizgi);border-radius:var(--yaricap);padding:14px 16px;cursor:pointer;transition:border-color .15s,transform .15s;position:relative}
+.hisse-kart:hover{border-color:var(--cizgi2);transform:translateY(-1px)}
+.hisse-kart.suruklenen{opacity:.4}
+.hk-ust{display:flex;align-items:center;gap:8px}
+.hk-ust b{font-size:15px}
+.hk-ust .rozet{margin-left:auto}
+.hk-ad{color:var(--soluk);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 10px}
+.hk-fiyat{display:flex;align-items:baseline;gap:8px}
+.hk-fiyat .f{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.hk-fiyat .d{font-size:13px;font-weight:600}
+.hk-spark{display:block;width:100%;height:42px;margin:8px 0 6px}
+.hk-alt{display:flex;gap:12px;color:var(--soluk);font-size:12px;align-items:center}
+.hk-alt b{color:var(--yazi);font-weight:600}
+.hk-not{font-size:12px;color:var(--soluk);font-style:italic;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hk-menu{position:absolute;top:10px;right:10px;display:none;gap:4px}
+.hisse-kart:hover .hk-menu{display:flex}
+.hisse-kart:hover .hk-ust .rozet{visibility:hidden}
+.hk-menu button{padding:3px 8px;font-size:12px;background:var(--kart2)}
+.kat-bos{grid-column:1/-1;border:1px dashed var(--cizgi2);border-radius:var(--yaricap);padding:18px;text-align:center;color:var(--soluk2);font-size:13px}
+
+/* ---------------- modal ve bildirim */
+.modal-perde{position:fixed;inset:0;background:rgba(5,7,12,.6);backdrop-filter:blur(3px);display:none;z-index:50;align-items:center;justify-content:center}
+.modal-perde.acik{display:flex}
+.modal{background:var(--kart);border:1px solid var(--cizgi2);border-radius:16px;box-shadow:var(--golge);width:min(440px,92vw);padding:22px}
+.modal h3{margin:0 0 4px;font-size:17px}
+.modal .alan{display:flex;flex-direction:column;gap:6px;margin-top:14px;color:var(--soluk);font-size:12.5px}
+.modal .alan input,.modal .alan select{width:100%}
+.modal .dugmeler{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.modal .hisse-ozet{display:flex;gap:12px;align-items:center;margin-top:10px;padding:12px;background:var(--kart2);border-radius:10px}
+.modal .hisse-ozet b{font-size:16px}
+#bildirimler{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:10px;z-index:60}
+.bildirim{background:#1c2232;border:1px solid var(--cizgi2);border-left:4px solid var(--mavi);border-radius:10px;padding:12px 16px;min-width:280px;max-width:380px;box-shadow:var(--golge);cursor:pointer;animation:gir .2s ease-out}
+.bildirim.alarm{border-left-color:var(--turuncu)}.bildirim.alarm b{color:var(--turuncu)}
+.bildirim a{color:var(--mavi);cursor:pointer;margin-left:6px}
+@keyframes gir{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+
+/* ---------------- grafik paneli */
+#perde{position:fixed;inset:0;background:rgba(5,7,12,.65);backdrop-filter:blur(3px);display:none;z-index:10}
+#panel{position:fixed;inset:3vh 3vw;background:var(--kart);border:1px solid var(--cizgi2);border-radius:16px;display:none;z-index:11;flex-direction:column;overflow:hidden;box-shadow:var(--golge)}
+#panel.acik,#perde.acik{display:flex}
+#panelUst{padding:14px 20px;border-bottom:1px solid var(--cizgi);display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+#panelUst h2{margin:0;font-size:20px}
+#panelUst .kapat{margin-left:auto}
+.mini{color:var(--soluk);font-size:13px}.mini b{color:var(--yazi)}
+#nedenler{padding:8px 20px;color:var(--soluk);font-size:13px;border-bottom:1px solid var(--cizgi)}
+#nedenler b{color:var(--yazi);font-weight:600}
+#arac{padding:8px 20px;border-bottom:1px solid var(--cizgi);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#arac .segment button{padding:4px 11px;font-size:13px}
+#arac label{color:var(--soluk);font-size:13px;cursor:pointer;user-select:none;display:flex;align-items:center;gap:5px}
+#arac > button{padding:5px 12px;font-size:13px}
+#arac .ipucu{margin-left:auto;color:var(--soluk2);font-size:12px}
+.nokta{display:inline-block;width:10px;height:3px;border-radius:2px}
+#govde{flex:1;min-height:0;display:flex}
+#grafik{flex:1;min-width:0;position:relative}
+#araclar{width:50px;background:#131722;border-right:1px solid var(--cizgi);display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:2px;overflow:visible;z-index:3}
+#araclar .ayrac{width:30px;height:1px;background:var(--cizgi);margin:5px 0}
+.agrp{position:relative}
+.abtn{width:40px;height:38px;padding:0;border:0;border-radius:6px;background:transparent;color:#b2b5be;display:flex;align-items:center;justify-content:center;position:relative}
+.abtn:hover{background:#2a2e39;color:#fff;border:0}
+.abtn.aktif{background:#2a2e39;color:#2962ff}
+.abtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.abtn.cok::after{content:"";position:absolute;right:3px;bottom:3px;border:3px solid transparent;border-right-color:#787b86;border-bottom-color:#787b86}
+.acilir{display:none;position:absolute;left:44px;top:-4px;background:#1e222d;border:1px solid var(--cizgi);border-radius:8px;padding:4px;min-width:220px;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:20}
+.agrp:hover .acilir{display:block}
+.acilir::before{content:"";position:absolute;left:-10px;top:0;width:10px;height:100%}
+.acilir button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:6px 10px;border-radius:5px;color:var(--yazi);text-align:left;font-size:13px}
+.acilir button:hover{background:#2a2e39}
+.acilir button.aktif{color:#2962ff}
+.acilir button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.acilir .baslik{color:var(--soluk);font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:6px 10px 2px}
+.emojiler{display:grid!important;grid-template-columns:repeat(6,1fr);gap:2px}
+.emojiler button{justify-content:center;font-size:20px;padding:4px}
+.cizim-menu{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:none;gap:4px;align-items:center;background:#1e222d;border:1px solid var(--cizgi);border-radius:8px;padding:4px 6px;z-index:4;box-shadow:0 6px 18px rgba(0,0,0,.4);font-size:13px;color:var(--yazi)}
+.cizim-menu button{padding:4px 7px;border:1px solid transparent;background:transparent;border-radius:5px;font-size:14px;min-width:26px;height:26px}
+.cizim-menu button:hover{background:#2a2e39}
+.cizim-menu button.renk{width:18px;min-width:18px;height:18px;padding:0;border-radius:50%}
+.cizim-menu button.renk.secili{outline:2px solid #fff;outline-offset:1px}
+.cizim-menu button.kalin{display:flex;align-items:center;width:30px}
+.cizim-menu button.kalin i{display:block;width:100%;background:#d1d4dc;border-radius:2px}
+.cizim-menu button.kalin.secili{background:#2a2e39;border-color:#2962ff}
+.cizim-menu span{padding:0 6px}
+
+/* ---------------- alarmlar sayfası */
+.alarm-izgara{display:grid;grid-template-columns:1fr 340px;gap:18px;align-items:start}
+.alarm-liste{background:var(--kart);border:1px solid var(--cizgi);border-radius:var(--yaricap);overflow:hidden}
+.alarm{padding:12px 16px;border-bottom:1px solid var(--cizgi);display:flex;gap:12px;align-items:center}
+.alarm:last-child{border-bottom:0}
+.alarm .ikon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--kart2);flex:none;font-size:16px}
+.alarm .bilgi{flex:1;font-size:13px;color:var(--soluk)}
+.alarm .bilgi b{color:var(--yazi);font-size:14px}
+.alarm.tetik{background:rgba(255,152,0,.06)}
+.alarm button{padding:5px 10px;font-size:12px}
+.form-kart{background:var(--kart);border:1px solid var(--cizgi);border-radius:var(--yaricap);padding:18px;display:flex;flex-direction:column;gap:10px}
+.form-kart h3{margin:0 0 4px;font-size:15px}
+.form-kart input{width:100%}
+@media(max-width:1000px){.alarm-izgara{grid-template-columns:1fr}.kartlar{grid-template-columns:repeat(2,1fr)}}
+
+/* ---------------- backtest */
+.bt-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px 16px;background:var(--kart);border:1px solid var(--cizgi);border-radius:var(--yaricap);padding:18px}
+.bt-form label{display:flex;flex-direction:column;gap:6px;color:var(--soluk);font-size:12px}
+.bt-form label.satir{flex-direction:row;align-items:center;gap:8px;font-size:13px;color:var(--yazi);align-self:end;padding-bottom:9px}
+.bt-form input:not([type=checkbox]),.bt-form select{width:100%}
+.bt-form .genis{grid-column:1/-1}
+.bt-form .alt{grid-column:1/-1;display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding-top:4px}
+.bt-form .alt button{padding:10px 22px}
+.bt-form a{color:var(--mavi);text-decoration:none}
+#btIlerleme{display:none;margin:16px 0}
+#btIlerleme .cubuk{height:5px;background:var(--cizgi);border-radius:3px;overflow:hidden}
+#btIlerleme .cubuk div{height:100%;background:var(--mavi);transition:width .3s}
+#btIlerleme .yazi{color:var(--soluk);font-size:13px;margin-top:6px}
+#btSonuc h3{font-size:15px;margin:24px 0 10px}#btSonuc h3 small{color:var(--soluk);font-weight:400}
+.bt-karar{display:grid;grid-template-columns:1.3fr auto 1.6fr;gap:24px;align-items:center;background:var(--kart);border:1px solid;border-left-width:5px;border-radius:var(--yaricap);padding:18px 22px;margin-top:18px}
+.bt-karar .e,.bt-kpi .e,.bt-puan .e{color:var(--soluk);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.bt-karar .s{font-size:26px;font-weight:700}.bt-karar .a{color:var(--soluk);font-size:13px;margin-top:4px}
+.bt-puan{text-align:center}.bt-puan .s{font-size:34px}.bt-puan small{font-size:14px;color:var(--soluk)}
+.bt-boyut div,.bt-cubuk{display:grid;grid-template-columns:190px 1fr 64px;gap:10px;align-items:center;font-size:12px;color:var(--soluk);margin:3px 0}
+.bt-boyut i,.bt-cubuk i{height:7px;background:var(--cizgi);border-radius:4px;overflow:hidden}
+.bt-boyut b,.bt-cubuk b{display:block;height:100%;background:var(--mavi)}
+.bt-boyut em,.bt-cubuk em{font-style:normal;text-align:right;color:var(--yazi)}
+.bt-ozet{color:var(--soluk);font-size:12px;margin:10px 2px}
+.bt-kutu{background:var(--kart);border:1px solid var(--cizgi);border-radius:var(--yaricap);padding:16px 18px;margin-top:14px;min-width:0}
+.bt-kutu ul{margin:6px 0 0;padding-left:20px}.bt-kutu li{margin:3px 0;font-size:13px}
+.bt-engel{border-color:rgba(239,68,68,.45)}.bt-uyari{border-color:rgba(234,179,8,.35)}
+.bt-kpiler{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.bt-kpi{background:var(--kart);border:1px solid var(--cizgi);border-radius:var(--yaricap);padding:14px 16px}
+.bt-kpi .s{font-size:21px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}.bt-kpi .a{color:var(--soluk);font-size:12px;margin-top:3px}
+.mini-btn{padding:4px 10px;font-size:12px;margin-top:4px}
+.bt-grafik-ust{display:flex;gap:16px;align-items:center;margin-bottom:8px;font-size:12px;color:var(--soluk)}
+.bt-grafik-ust b{color:var(--yazi);font-size:14px}.bt-grafik-ust i{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle}
+#btEgri,#btDusus{width:100%;display:block}#btDusus{margin-top:4px}
+.bt-iki{display:grid;grid-template-columns:1fr 1fr;gap:14px}.bt-iki .bt-kutu{margin-top:14px}
+@media(max-width:1100px){.bt-iki,.bt-karar{grid-template-columns:1fr}}
+.bt-tablo,.bt-isi{margin-top:8px;font-size:13px;background:transparent}
+.bt-tablo th,.bt-tablo td,.bt-isi th,.bt-isi td{padding:6px 8px;text-align:right}
+.bt-tablo th:first-child,.bt-tablo td:first-child{text-align:left}
+.bt-isi th,.bt-isi td{text-align:center}.bt-isi td.merkez{outline:2px solid #fff;outline-offset:-2px;font-weight:700}
+.bt-islemler{max-height:420px;overflow:auto;margin-top:8px}
+.bt-islemler tr[data-s]{cursor:pointer}.bt-islemler tr[data-s]:hover{background:#1a2030}
+
+/* ---------------- grafik paneli sağ kart (pozisyon / karne) */
+#yanKart{width:340px;flex:none;border-left:1px solid var(--cizgi);background:#131722;display:none;flex-direction:column;min-height:0}
+#yanKart.acik{display:flex}
+#yanKart .ust{display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid var(--cizgi)}
+#yanKart .ust b{flex:1}#yanKart .ust button{padding:3px 9px}
+#yanIcerik{overflow:auto;padding:12px 14px;flex:1}
+#yanIcerik h4{margin:16px 0 6px;font-size:13px}#yanIcerik h4 small{color:var(--soluk);font-weight:400}
+.yk-form{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.yk-form label{display:flex;flex-direction:column;gap:3px;color:var(--soluk);font-size:12px}
+.yk-form label.satir{flex-direction:row;align-items:center;gap:8px;color:var(--yazi)}
+.yk-form input:not([type=checkbox]){width:100%;padding:6px 10px}
+.yk-buyuk{font-size:34px;font-weight:700;margin:4px 0 8px}.yk-buyuk small{font-size:14px;color:var(--soluk);font-weight:400}
+.yk-satir{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #1e222d;font-size:13px}
+.yk-satir span{color:var(--soluk)}.yk-satir b{text-align:right;font-weight:600}.yk-satir small{color:var(--soluk);font-weight:400}
+.yk-bag{font-size:12px;color:var(--soluk);margin:10px 0;padding:8px 10px;background:var(--kart);border-radius:6px}
+.yk-hata{color:var(--sat);font-size:13px;margin:8px 0}
+.yk-liste{font-size:13px;margin:10px 0;padding:8px 10px;border-radius:6px}
+.yk-liste ul{margin:4px 0 0;padding-left:18px}.yk-liste li{margin:2px 0}
+.art-k{background:rgba(34,197,94,.08)}.eks-k{background:rgba(239,68,68,.08)}
+.yk-tablo{font-size:12px;background:transparent}.yk-tablo th,.yk-tablo td{padding:4px 5px}
+
+/* ---------------- dar ekran: menü yalnızca simge */
+@media(max-width:900px){
+  #uygulama{grid-template-columns:64px 1fr}
+  #yan{padding:14px 8px}
+  .marka span:last-child,#yan nav span,.yan-alt .not,.dil-sec>span{display:none}
+  #yan nav button{justify-content:center;padding:10px}
+  #yan nav em{position:absolute;margin:0 0 18px 22px;font-size:10px;padding:0 5px;min-width:0}
+  .dil-sec .segment{flex-direction:column}
+  #ust{padding:12px 16px}.sayfa{padding:16px}
+}
+</style></head><body>
+<div id="uygulama">
+<aside id="yan">
+  <div class="marka"><span class="logo">◆</span><span data-i18n="uygulama.marka"></span></div>
+  <nav id="menu">
+    <button data-s="tarama"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span data-i18n="nav.tarama"></span></button>
+    <button data-s="sepet"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><span data-i18n="nav.sepet"></span><em id="sepetSay"></em></button>
+    <button data-s="backtest"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></svg><span data-i18n="nav.backtest"></span></button>
+    <button data-s="alarm"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span data-i18n="nav.alarm"></span><em id="alarmSay"></em></button>
+  </nav>
+  <div class="yan-alt">
+    <div class="dil-sec"><span data-i18n="dil.etiket"></span><div class="segment" id="dilSec"><button data-dil="en">EN</button><button data-dil="tr">TR</button></div></div>
+    <p class="not" data-i18n="uyari.kisa"></p>
+  </div>
+</aside>
+
+<div id="ana">
+<header id="ust">
+  <div><h1 id="sayfaBaslik"></h1><div class="not" id="sayfaAlt"></div></div>
+  <div id="aramaKutu">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="genelAra" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="ara.ph"><kbd>/</kbd>
+    <div id="aramaSonuc"></div>
+  </div>
+</header>
+
+<!-- ======================= Tarayıcı ======================= -->
+<section id="sTarama" class="sayfa">
+  <div class="arac-satir">
+    <div class="segment" id="piyasalar">
+      <button data-p="sp500">S&amp;P 500</button><button data-p="ndx">Nasdaq-100</button><button data-p="ikisi" data-i18n="tr.ikisi"></button>
+    </div>
+    <span id="bilgi" class="not"></span>
+  </div>
+  <div class="ilerleme" id="ilerleme"><div></div></div>
+  <div class="kartlar" id="kartlar"></div>
+  <div class="filtre-satir" id="filtreler" hidden>
+    <input id="ara" type="search" data-i18n-ph="tr.tabloAra">
+    <select id="sektor"></select>
+    <label class="anahtar"><input type="checkbox" id="sadeceSepet"><span data-i18n="tr.sadeceSepet"></span></label>
+  </div>
+  <div id="tablo" class="tablo-kap"></div>
+  <p class="uyari" data-i18n-html="tr.uyari"></p>
+</section>
+
+<!-- ======================= Sepet ======================= -->
+<section id="sSepet" class="sayfa" hidden>
+  <div class="arac-satir">
+    <button class="birincil" id="sepetEkleBtn" data-i18n="sp.ekle"></button>
+    <button id="kategoriEkleBtn" data-i18n="sp.yeniKategori"></button>
+    <button class="hayalet" id="sepetYenileBtn" data-i18n="sp.yenile"></button>
+    <span class="not" id="sepetBilgi"></span>
+  </div>
+  <div id="sepetIcerik"></div>
+</section>
+
+<!-- ======================= Backtest ======================= -->
+<section id="sBacktest" class="sayfa" hidden>
+  <div class="bt-form">
+    <label><span data-i18n="bt.f.evren"></span><select id="bt_evren">
+      <option value="sp500" data-i18n="bt.f.evren.sp500"></option><option value="ndx" data-i18n="bt.f.evren.ndx"></option>
+      <option value="ikisi" data-i18n="bt.f.evren.ikisi"></option><option value="sepet" data-i18n="bt.f.evren.sepet"></option>
+      <option value="liste" data-i18n="bt.f.evren.liste"></option></select></label>
+    <label class="genis" id="bt_liste_kutu"><span data-i18n="bt.f.semboller"></span><input id="bt_semboller" placeholder="AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA"></label>
+    <label><span data-i18n="bt.f.strateji"></span><select id="bt_strateji">
+      <option value="puan" data-i18n="bt.s.puan"></option><option value="ema" data-i18n="bt.s.ema"></option>
+      <option value="ema_trend" data-i18n="bt.s.ema_trend"></option><option value="kirilim" data-i18n="bt.s.kirilim"></option>
+      <option value="rsi2" data-i18n="bt.s.rsi2"></option></select>
+      <a href="#" id="btOnerilen" class="not" data-i18n="bt.f.onerilen"></a></label>
+    <label id="bt_esik_kutu"><span data-i18n="bt.f.esik"></span><input id="bt_esik" type="number" min="1" max="8" step="1" value="4"></label>
+    <label><span data-i18n="bt.f.yil"></span><select id="bt_yil"><option value="3" data-i18n="bt.yil3"></option><option value="5" selected data-i18n="bt.yil5"></option><option value="9" data-i18n="bt.yil9"></option></select></label>
+    <label><span data-i18n="bt.f.stop"></span><input id="bt_stop_atr" type="number" min="0" max="10" step="0.25" value="1.5"></label>
+    <label><span data-i18n="bt.f.hedef"></span><input id="bt_hedef_atr" type="number" min="0" max="20" step="0.25" value="3"></label>
+    <label><span data-i18n="bt.f.gun"></span><input id="bt_maks_gun" type="number" min="0" max="250" step="1" value="20"></label>
+    <label class="satir"><input id="bt_sat_cikis" type="checkbox" checked><span id="bt_cikis_yazi"></span></label>
+    <label class="satir" data-i18n-title="bt.f.iz.ipucu"><input id="bt_iz" type="checkbox"><span data-i18n="bt.f.iz"></span></label>
+    <label class="satir" data-i18n-title="bt.f.rejim.ipucu"><input id="bt_rejim" type="checkbox"><span data-i18n="bt.f.rejim"></span></label>
+    <label><span data-i18n="bt.f.maliyet"></span><input id="bt_maliyet_bps" type="number" min="0" max="200" step="1" value="10"></label>
+    <label><span data-i18n="bt.f.poz"></span><input id="bt_poz_yuzde" type="number" min="1" max="100" step="1" value="10"></label>
+    <label><span data-i18n="bt.f.makspoz"></span><input id="bt_maks_poz" type="number" min="1" max="50" step="1" value="10"></label>
+    <label data-i18n-title="bt.f.sira.ipucu"><span data-i18n="bt.f.sira"></span><select id="bt_siralama">
+      <option value="puan" data-i18n="bt.f.sira.puan"></option><option value="guc" data-i18n="bt.f.sira.guc"></option>
+      <option value="rastgele" data-i18n="bt.f.sira.rastgele"></option></select></label>
+    <div class="alt"><button class="birincil" id="btBaslat" data-i18n="bt.f.baslat"></button>
+      <span class="not" data-i18n-html="bt.f.not"></span></div>
+  </div>
+  <div id="btIlerleme"><div class="cubuk"><div></div></div><div class="yazi"></div></div>
+  <div id="btSonuc"><div class="bos" data-i18n-html="bt.bos"></div></div>
+  <p class="uyari" data-i18n="bt.uyari"></p>
+</section>
+
+<!-- ======================= Alarmlar ======================= -->
+<section id="sAlarm" class="sayfa" hidden>
+  <div class="alarm-izgara">
+    <div>
+      <div class="arac-satir"><button class="hayalet" id="alarmTemizle" data-i18n="al.temizle" data-i18n-title="al.temizle.ipucu"></button></div>
+      <div class="alarm-liste" id="alarmListe"></div>
+    </div>
+    <div class="form-kart" id="alarmFormu">
+      <h3 data-i18n="al.yeni"></h3>
+      <input id="afSembol" data-i18n-ph="al.sembol" autocomplete="off">
+      <input id="afFiyat" data-i18n-ph="al.fiyat" inputmode="decimal">
+      <input id="afNot" data-i18n-ph="al.not">
+      <button class="birincil" id="afEkle" data-i18n="al.kur"></button>
+      <p class="not" data-i18n="al.bilgi"></p>
+    </div>
+  </div>
+</section>
+</div>
+</div>
+
+<!-- ======================= grafik paneli ======================= -->
+<div id="perde"></div>
+<div id="panel">
+  <div id="panelUst"></div>
+  <div id="nedenler"></div>
+  <div id="arac">
+    <div class="segment" id="periyotlar">
+      <button data-p="15m"></button><button data-p="1h"></button><button data-p="D" class="aktif"></button>
+      <button data-p="W"></button><button data-p="M"></button>
+    </div>
+    <label><input type="checkbox" data-g="sma20" checked><span class="nokta" style="background:#f5c542"></span>SMA20</label>
+    <label><input type="checkbox" data-g="sma50" checked><span class="nokta" style="background:#2962ff"></span>SMA50</label>
+    <label><input type="checkbox" data-g="sma200" checked><span class="nokta" style="background:#e040fb"></span>SMA200</label>
+    <label><input type="checkbox" data-g="bb"><span class="nokta" style="background:#7e57c2"></span>Bollinger</label>
+    <label data-i18n-title="gs.ema.ipucu"><input type="checkbox" data-g="ema" checked><span class="nokta" style="background:linear-gradient(90deg,#00bcd4 50%,#ff7043 50%)"></span><span data-i18n="gs.ema"></span></label>
+    <label data-i18n-title="gs.kesisim.ipucu"><input type="checkbox" data-g="kesisim" checked><span data-i18n="gs.kesisim"></span></label>
+    <label><input type="checkbox" data-g="hacim" checked><span data-i18n="gs.hacim"></span></label>
+    <label><input type="checkbox" data-g="rsi" checked>RSI</label>
+    <label><input type="checkbox" data-g="macd" checked>MACD</label>
+    <button id="sifirla" data-i18n="p.sifirla"></button>
+    <button id="alarmEkleBtn" data-i18n="p.alarmEkle"></button>
+    <button id="pozisyonBtn" data-i18n="pz.dugme" data-i18n-title="pz.dugme.ipucu"></button>
+    <button id="karneBtn" data-i18n="kr.dugme" data-i18n-title="kr.dugme.ipucu"></button>
+    <span class="ipucu" data-i18n="p.ipucu"></span>
+  </div>
+  <div id="govde"><div id="araclar"></div><div id="grafik"></div>
+    <div id="yanKart"><div class="ust"><b id="yanBaslik"></b><button id="yanKapat">✕</button></div><div id="yanIcerik"></div></div></div>
+</div>
+
+<!-- ======================= sepete ekleme penceresi ======================= -->
+<div class="modal-perde" id="ekleModal">
+  <div class="modal">
+    <h3 id="emBaslik"></h3><div class="not" id="emAlt"></div>
+    <div class="hisse-ozet" id="emHisse"></div>
+    <label class="alan"><span data-i18n="sp.kategori"></span><select id="emKategori"></select></label>
+    <label class="alan" id="emYeniKutu" hidden><span data-i18n="sp.yeniKategoriAd"></span><input id="emYeni" maxlength="40"></label>
+    <label class="alan"><span data-i18n="sp.not"></span><input id="emNot" maxlength="300" data-i18n-ph="sp.not.ph"></label>
+    <div class="dugmeler"><button class="hayalet" id="emIptal" data-i18n="genel.iptal"></button><button class="birincil" id="emKaydet"></button></div>
+  </div>
+</div>
+
+<div id="bildirimler"></div>
+<script src="/i18n.js"></script>
+<script>
+/* ======================= sözlük (sayfa genelinde kullanılan metinler) ======================= */
+i18nEkle({
+en:{
+ "uygulama.baslik":"US Stock Scanner","uygulama.marka":"Stock Scanner","dil.etiket":"Language",
+ "nav.tarama":"Scanner","nav.sepet":"Watchlist","nav.backtest":"Backtest","nav.alarm":"Alerts",
+ "sayfa.tarama":"Scanner","sayfa.tarama.alt":"Technical signals for S&P 500 and Nasdaq-100 stocks",
+ "sayfa.sepet":"My watchlist","sayfa.sepet.alt":"Your saved stocks, grouped by category",
+ "sayfa.backtest":"Backtest","sayfa.backtest.alt":"Test signal rules on 3–9 years of history",
+ "sayfa.alarm":"Price alerts","sayfa.alarm.alt":"Get notified when a stock crosses a price level",
+ "ara.ph":"Search stocks by name or symbol…","ara.yok":"No US stocks or ETFs found for “{q}”","ara.araniyor":"Searching…",
+ "ara.grafik":"Chart","ara.ekle":"☆ Add","ara.sepette":"★ Saved","ara.hata":"Search failed — check your connection",
+ "uyari.kisa":"For education only — not investment advice.",
+ "genel.iptal":"Cancel","genel.kaydet":"Save","genel.sil":"Delete","genel.geriAl":"Undo",
+ "tr.ikisi":"Both","tr.tabloAra":"Filter by symbol or company…","tr.tumSektor":"All sectors","tr.sadeceSepet":"Watchlist only",
+ "tr.bos.baslik":"Pick an index to start scanning",
+ "tr.bos.metin":"Lists aren't hand-picked: the S&P 500 comes from the current index list and the Nasdaq-100 directly from nasdaq.com. Scanning ~500 stocks takes about a minute.",
+ "tr.eslesmeYok":"No matching stocks.","tr.taraniyor":"Scanning… {b}/{n}","tr.bitti":"{n} stocks scanned · list as of {tarih}",
+ "tr.onbellek":"(cached)","tr.veriYok":"no data: {l}","tr.listeHata":"Could not load the stock list: {e}",
+ "tr.uyari":"⚠️ For education only, <b>not</b> investment advice. Technical signals are often wrong — use stops and limit position size.<br>Click a row to open its chart · click a column header to sort · ☆ saves a stock to your watchlist. Prices from Yahoo Finance.",
+ "kart.HEPSI":"All","kart.AL":"Buy","kart.BEKLE":"Hold","kart.SAT":"Sell","kart.alt":"{y}% of scanned",
+ "sinyal.AL":"BUY","sinyal.BEKLE":"HOLD","sinyal.SAT":"SELL",
+ "kol.sembol":"Symbol","kol.ad":"Company","kol.sinyal":"Signal","kol.puan":"Score","kol.fiyat":"Price","kol.gunluk_%":"Day","kol.haftalik_%":"Week",
+ "kol.aylik_%":"Month","kol.rsi":"RSI","kol.hacim_x":"Volume","kol.atr_%":"Volatility","kol.stop":"Stop","kol.hedef":"Target",
+ "kol.i.puan":"Sum of indicator points: ≥ +4 is BUY, ≤ −3 is SELL","kol.i.hacim_x":"Today's volume ÷ 20-day average",
+ "kol.i.atr_%":"14-day ATR as % of price","kol.i.stop":"Price − 1.5 × ATR","kol.i.hedef":"Price + 3 × ATR","kol.i.rsi":"14-day RSI: < 30 oversold, > 70 overbought",
+ "p.fiyat":"Price","p.stop":"Stop","p.hedef":"Target","p.nedenler":"Why this signal:","p.nedenYok":"no clear signal",
+ "p.taramadaYok":"not in the last scan — run a scan to get stop/target levels","p.kapat":"Close ✕","p.sifirla":"Reset",
+ "p.alarmEkle":"🔔 Alert","p.sepeteEkle":"☆ Watchlist","p.sepette":"★ In watchlist",
+ "p.ipucu":"Wheel: zoom · Drag: pan · Double-click: reset · Del: delete drawing · ⌘Z: undo · Esc: close",
+ "p.veriYok":"Could not load data (check your connection)","p.periyotYok":"No data for this period",
+ "per.15m":"15m","per.1h":"1H","per.D":"D","per.W":"W","per.M":"M",
+ "gs.ema":"EMA 5/22 trend","gs.ema.ipucu":"EMA 5 and EMA 22; the band is green while 5 > 22 and red while 5 < 22",
+ "gs.kesisim":"5/22 cross","gs.kesisim.ipucu":"▲ BUY when EMA 5 crosses above EMA 22, ▼ SELL when it crosses below","gs.hacim":"Volume",
+ "n.guclu":"strong uptrend (P > SMA20 > SMA50)","n.dusus":"downtrend (P < SMA20 < SMA50)","n.s200ust":"above SMA200","n.s200alt":"below SMA200",
+ "n.macdYukari":"fresh MACD bullish cross","n.macdAsagi":"fresh MACD bearish cross","n.rsiSatim":"RSI oversold ({v})","n.rsiAlim":"RSI overbought ({v})",
+ "n.rsiSaglikli":"RSI healthy momentum ({v})","n.bbAlt":"at lower Bollinger band","n.bbUst":"at upper Bollinger band",
+ "n.hacimYuk":"up on heavy volume (×{v})","n.hacimDus":"down on heavy volume (×{v})",
+ "al.temizle":"Clear triggered","al.temizle.ipucu":"Remove alerts that have already fired","al.yeni":"New alert","al.sembol":"Symbol (e.g. AAPL)",
+ "al.fiyat":"Price ($)","al.not":"Note (optional)","al.kur":"Create alert",
+ "al.bilgi":"Alerts are checked every 30 seconds while this program (arayuz.py) is running. When one fires you get a Mac notification and a message here.",
+ "al.yukari":"rises above","al.asagi":"falls below","al.caldi":"Triggered {t} at {f}","al.bekliyor":"Waiting · last price {f}",
+ "al.bos":"No alerts yet.<br>Pick the 🔔 tool on a chart and click a level, or create one here.","al.grafik":"Chart",
+ "al.basarisiz":"Alert action failed: {e}","al.gecersiz":"Enter a symbol and a price (e.g. AAPL and 250).","al.fiyatGir":"Enter a valid price.",
+ "al.soru":"Alert price for {s} ($)\nCurrent price: {f}","al.baslik":"🔔 Price alert","al.mesaj":"{s} {yon} {f} (now {g})",
+ "al.yon.yukari":"rose above","al.yon.asagi":"fell below",
+ "cz.cizgiler":"Lines","cz.fib":"Fibonacci","cz.formasyon":"Patterns","cz.tahmin":"Forecasting & measurement","cz.firca":"Brushes & shapes",
+ "cz.yakinlastirma":"Zoom","cz.simgeSec":"Pick an icon",
+ "cz.imlec":"Crosshair","cz.trend":"Trend line","cz.isin":"Ray","cz.uzatilmis":"Extended line","cz.ok":"Arrow","cz.yatay":"Horizontal line",
+ "cz.yatayIsin":"Horizontal ray","cz.dikey":"Vertical line","cz.kanal":"Parallel channel","cz.fibD":"Fib retracement","cz.fibUzatma":"Trend-based Fib extension",
+ "cz.xabcd":"XABCD pattern","cz.abcd":"ABCD pattern","cz.basomuz":"Head and shoulders","cz.elliott":"Elliott impulse wave (0-5)",
+ "cz.uzun":"Long position","cz.kisa":"Short position","cz.fiyatAraligi":"Price range","cz.tarihAraligi":"Date range","cz.tarihFiyat":"Date & price range",
+ "cz.fircaA":"Brush","cz.vurgulayici":"Highlighter","cz.dikdortgen":"Rectangle","cz.elips":"Ellipse","cz.ucgen":"Triangle","cz.metin":"Text",
+ "cz.simge":"Icon / emoji","cz.alarm":"Price alert — click a level on the chart","cz.cetvel":"Measure (ruler)","cz.yakinlastir":"Zoom in — select an area",
+ "cz.uzaklastir":"Zoom out","cz.miknatis":"Magnet mode — snaps points to the candle's open/high/low/close",
+ "cz.moddaKal":"Stay in drawing mode — the tool stays selected after drawing","cz.kilit":"Lock all drawings","cz.gizli":"Hide all drawings",
+ "cz.sil":"Delete all drawings on this stock","cz.silSoru":"Delete {n} drawings on {s}? (⌘Z to undo)",
+ "sp.ekle":"+ Add stock","sp.yeniKategori":"+ New category","sp.yenile":"↻ Refresh prices","sp.kategori":"Category",
+ "sp.yeniKategoriAd":"New category name","sp.not":"Note","sp.not.ph":"Why are you watching it? (optional)",
+ "sp.otomatik":"{k} (suggested from sector)","sp.yeniSec":"+ New category…","sp.ekleBaslik":"Add to watchlist","sp.duzenleBaslik":"Edit watchlist item",
+ "sp.ekleAlt":"Pick a category — the stock's sector is suggested automatically.","sp.ekleKaydet":"Add to watchlist",
+ "sp.eklendi":"{s} added to “{k}”","sp.degistir":"Change","sp.silindi":"{s} removed from watchlist","sp.guncellendi":"Saved",
+ "sp.bos.baslik":"Your watchlist is empty","sp.bos.metin":"Search for any US stock or ETF by name or symbol, or press ☆ in the scanner. Stocks are grouped by sector automatically — you can create your own categories too.",
+ "sp.bos.ara":"Search stocks","sp.bos.tarayici":"Go to scanner","sp.katBos":"Drag stocks here",
+ "sp.katAdlandir":"Rename","sp.katSil":"Delete category","sp.katAdSoru":"New name for “{k}”:","sp.katYeniSoru":"Category name:",
+ "sp.katSilSoru":"Delete “{k}”? Its {n} stocks will move to “Other”.","sp.bilgi":"{n} stocks · {k} categories · prices refresh every 2 min",
+ "sp.yukleniyor":"Loading prices…","sp.duzenle":"Edit","sp.kaldir":"Remove","sp.tasi":"Move to…","sp.hafta":"Week","sp.ort":"avg today {v}",
+ "sp.veriYok":"no price data","sp.hataEkle":"Could not save: {e}","Other":"Other",
+ "bt.yil3":"3 years","bt.yil5":"5 years","bt.yil9":"9 years",
+},
+tr:{
+ "uygulama.baslik":"ABD Hisse Tarayıcı","uygulama.marka":"Hisse Tarayıcı","dil.etiket":"Dil",
+ "nav.tarama":"Tarayıcı","nav.sepet":"Sepetim","nav.backtest":"Backtest","nav.alarm":"Alarmlar",
+ "sayfa.tarama":"Tarayıcı","sayfa.tarama.alt":"S&P 500 ve Nasdaq-100 hisseleri için teknik sinyaller",
+ "sayfa.sepet":"Sepetim","sayfa.sepet.alt":"Kaydettiğin hisseler, kategorilere göre",
+ "sayfa.backtest":"Backtest","sayfa.backtest.alt":"Sinyal kurallarını 3–9 yıllık geçmişte dene",
+ "sayfa.alarm":"Fiyat alarmları","sayfa.alarm.alt":"Hisse bir fiyat seviyesini geçince haber al",
+ "ara.ph":"Hisse ara: şirket adı ya da sembol…","ara.yok":"“{q}” için ABD hissesi ya da ETF bulunamadı","ara.araniyor":"Aranıyor…",
+ "ara.grafik":"Grafik","ara.ekle":"☆ Ekle","ara.sepette":"★ Sepette","ara.hata":"Arama yapılamadı — bağlantını kontrol et",
+ "uyari.kisa":"Eğitim amaçlıdır — yatırım tavsiyesi değildir.",
+ "genel.iptal":"Vazgeç","genel.kaydet":"Kaydet","genel.sil":"Sil","genel.geriAl":"Geri al",
+ "tr.ikisi":"İkisi birden","tr.tabloAra":"Sembol ya da şirket ara…","tr.tumSektor":"Tüm sektörler","tr.sadeceSepet":"Yalnızca sepetim",
+ "tr.bos.baslik":"Taramaya başlamak için bir endeks seç",
+ "tr.bos.metin":"Hisse listeleri elle seçilmiyor: S&P 500 güncel endeks listesinden, Nasdaq-100 doğrudan nasdaq.com'dan çekiliyor. ~500 hissenin taranması yaklaşık 1 dakika sürer.",
+ "tr.eslesmeYok":"Eşleşen hisse yok.","tr.taraniyor":"Taranıyor… {b}/{n}","tr.bitti":"{n} hisse tarandı · liste tarihi {tarih}",
+ "tr.onbellek":"(önbellek)","tr.veriYok":"veri yok: {l}","tr.listeHata":"Hisse listesi alınamadı: {e}",
+ "tr.uyari":"⚠️ Eğitim amaçlıdır, yatırım tavsiyesi <b>değildir</b>. Teknik sinyaller sık yanılır; stop kullan ve pozisyon büyüklüğünü sınırla.<br>Satıra tıkla: grafik açılır · sütun başlığına tıkla: sıralanır · ☆: hisse sepetine kaydedilir. Fiyatlar Yahoo Finance'ten.",
+ "kart.HEPSI":"Tümü","kart.AL":"Al","kart.BEKLE":"Bekle","kart.SAT":"Sat","kart.alt":"taranan hisselerin %{y}'i",
+ "sinyal.AL":"AL","sinyal.BEKLE":"BEKLE","sinyal.SAT":"SAT",
+ "kol.sembol":"Hisse","kol.ad":"Şirket","kol.sinyal":"Sinyal","kol.puan":"Puan","kol.fiyat":"Fiyat","kol.gunluk_%":"Gün","kol.haftalik_%":"Hafta",
+ "kol.aylik_%":"Ay","kol.rsi":"RSI","kol.hacim_x":"Hacim","kol.atr_%":"Oynaklık","kol.stop":"Stop","kol.hedef":"Hedef",
+ "kol.i.puan":"Gösterge puanlarının toplamı: +4 ve üstü AL, −3 ve altı SAT","kol.i.hacim_x":"Bugünkü hacim ÷ 20 günlük ortalama",
+ "kol.i.atr_%":"14 günlük ATR'nin fiyata oranı","kol.i.stop":"Fiyat − 1,5 × ATR","kol.i.hedef":"Fiyat + 3 × ATR","kol.i.rsi":"14 günlük RSI: 30 altı aşırı satım, 70 üstü aşırı alım",
+ "p.fiyat":"Fiyat","p.stop":"Stop","p.hedef":"Hedef","p.nedenler":"Sinyal nedenleri:","p.nedenYok":"belirgin sinyal yok",
+ "p.taramadaYok":"son taramada yok — stop/hedef için tarama yap","p.kapat":"Kapat ✕","p.sifirla":"Sıfırla",
+ "p.alarmEkle":"🔔 Alarm","p.sepeteEkle":"☆ Sepete ekle","p.sepette":"★ Sepette",
+ "p.ipucu":"Tekerlek: yakınlaş · Sürükle: kaydır · Çift tık: sıfırla · Del: çizimi sil · ⌘Z: geri al · Esc: kapat",
+ "p.veriYok":"Veri alınamadı (bağlantını kontrol et)","p.periyotYok":"Bu periyotta veri yok",
+ "per.15m":"15dk","per.1h":"1S","per.D":"G","per.W":"H","per.M":"A",
+ "gs.ema":"EMA 5/22 trend","gs.ema.ipucu":"EMA 5 ve EMA 22 çizgileri; aradaki bant 5 > 22 iken yeşil, 5 < 22 iken kırmızı",
+ "gs.kesisim":"5/22 kesişim","gs.kesisim.ipucu":"EMA 5, EMA 22'yi yukarı kesince ▲ AL, aşağı kesince ▼ SAT işareti","gs.hacim":"Hacim",
+ "n.guclu":"güçlü yükseliş trendi (F > SMA20 > SMA50)","n.dusus":"düşüş trendi (F < SMA20 < SMA50)","n.s200ust":"SMA200 üzerinde","n.s200alt":"SMA200 altında",
+ "n.macdYukari":"MACD yukarı kesişim (taze)","n.macdAsagi":"MACD aşağı kesişim (taze)","n.rsiSatim":"RSI aşırı satım ({v})","n.rsiAlim":"RSI aşırı alım ({v})",
+ "n.rsiSaglikli":"RSI sağlıklı momentum ({v})","n.bbAlt":"Bollinger alt bandında","n.bbUst":"Bollinger üst bandında",
+ "n.hacimYuk":"hacimli yükseliş (×{v})","n.hacimDus":"hacimli düşüş (×{v})",
+ "al.temizle":"Çalanları temizle","al.temizle.ipucu":"Çalmış alarmları listeden kaldır","al.yeni":"Yeni alarm","al.sembol":"Sembol (örn. AAPL)",
+ "al.fiyat":"Fiyat ($)","al.not":"Not (isteğe bağlı)","al.kur":"Alarm kur",
+ "al.bilgi":"Alarmlar bu program (arayuz.py) çalıştığı sürece 30 saniyede bir kontrol edilir. Çalınca Mac bildirimi gelir ve burada uyarı görünür.",
+ "al.yukari":"yükselip üstüne çıkarsa","al.asagi":"düşüp altına inerse","al.caldi":"Çaldı: {t} · {f}","al.bekliyor":"Bekliyor · son fiyat {f}",
+ "al.bos":"Henüz alarm yok.<br>Grafikte 🔔 aracını seçip bir seviyeye tıkla ya da buradan kur.","al.grafik":"Grafik",
+ "al.basarisiz":"Alarm işlemi başarısız: {e}","al.gecersiz":"Sembol ve fiyat gir (örn. AAPL ve 250).","al.fiyatGir":"Geçerli bir fiyat gir.",
+ "al.soru":"{s} için alarm fiyatı ($)\nŞu anki fiyat: {f}","al.baslik":"🔔 Fiyat alarmı","al.mesaj":"{s} {f} seviyesinin {yon} (şu an {g})",
+ "al.yon.yukari":"üstüne çıktı","al.yon.asagi":"altına indi",
+ "cz.cizgiler":"Çizgiler","cz.fib":"Fibonacci","cz.formasyon":"Formasyonlar","cz.tahmin":"Tahmin ve ölçüm","cz.firca":"Fırça ve şekiller",
+ "cz.yakinlastirma":"Yakınlaştırma","cz.simgeSec":"Simge seç",
+ "cz.imlec":"Artı imleç","cz.trend":"Trend çizgisi","cz.isin":"Işın","cz.uzatilmis":"Uzatılmış çizgi","cz.ok":"Ok","cz.yatay":"Yatay çizgi",
+ "cz.yatayIsin":"Yatay ışın","cz.dikey":"Dikey çizgi","cz.kanal":"Paralel kanal","cz.fibD":"Fibonacci düzeltme","cz.fibUzatma":"Fibonacci uzatma (trend bazlı)",
+ "cz.xabcd":"XABCD formasyonu","cz.abcd":"ABCD formasyonu","cz.basomuz":"Baş ve omuzlar","cz.elliott":"Elliott itki dalgası (0-5)",
+ "cz.uzun":"Uzun pozisyon","cz.kisa":"Kısa pozisyon","cz.fiyatAraligi":"Fiyat aralığı","cz.tarihAraligi":"Tarih aralığı","cz.tarihFiyat":"Tarih ve fiyat aralığı",
+ "cz.fircaA":"Fırça","cz.vurgulayici":"Vurgulayıcı","cz.dikdortgen":"Dikdörtgen","cz.elips":"Elips","cz.ucgen":"Üçgen","cz.metin":"Metin",
+ "cz.simge":"Simge / emoji","cz.alarm":"Fiyat alarmı — grafikte seviyeye tıkla","cz.cetvel":"Ölç (cetvel)","cz.yakinlastir":"Yakınlaştır — alan seç",
+ "cz.uzaklastir":"Uzaklaştır","cz.miknatis":"Mıknatıs modu — noktaları mumun açılış/yüksek/düşük/kapanışına yapıştırır",
+ "cz.moddaKal":"Çizim modunda kal — araç çizimden sonra da seçili kalır","cz.kilit":"Tüm çizimleri kilitle","cz.gizli":"Tüm çizimleri gizle",
+ "cz.sil":"Bu hissedeki tüm çizimleri sil","cz.silSoru":"{s} grafiğindeki {n} çizim silinsin mi? (⌘Z ile geri alınabilir)",
+ "sp.ekle":"+ Hisse ekle","sp.yeniKategori":"+ Yeni kategori","sp.yenile":"↻ Fiyatları yenile","sp.kategori":"Kategori",
+ "sp.yeniKategoriAd":"Yeni kategori adı","sp.not":"Not","sp.not.ph":"Neden takip ediyorsun? (isteğe bağlı)",
+ "sp.otomatik":"{k} (sektöre göre önerilen)","sp.yeniSec":"+ Yeni kategori…","sp.ekleBaslik":"Sepete ekle","sp.duzenleBaslik":"Sepetteki hisseyi düzenle",
+ "sp.ekleAlt":"Bir kategori seç — hissenin sektörü otomatik önerilir.","sp.ekleKaydet":"Sepete ekle",
+ "sp.eklendi":"{s} “{k}” kategorisine eklendi","sp.degistir":"Değiştir","sp.silindi":"{s} sepetten çıkarıldı","sp.guncellendi":"Kaydedildi",
+ "sp.bos.baslik":"Sepetin boş","sp.bos.metin":"Herhangi bir ABD hissesini ya da ETF'i isimle veya sembolle ara, ya da tarayıcıda ☆'a bas. Hisseler sektöre göre otomatik gruplanır; kendi kategorilerini de açabilirsin.",
+ "sp.bos.ara":"Hisse ara","sp.bos.tarayici":"Tarayıcıya git","sp.katBos":"Hisseleri buraya sürükle",
+ "sp.katAdlandir":"Yeniden adlandır","sp.katSil":"Kategoriyi sil","sp.katAdSoru":"“{k}” için yeni ad:","sp.katYeniSoru":"Kategori adı:",
+ "sp.katSilSoru":"“{k}” silinsin mi? İçindeki {n} hisse “Diğer”e taşınır.","sp.bilgi":"{n} hisse · {k} kategori · fiyatlar 2 dk'da bir yenilenir",
+ "sp.yukleniyor":"Fiyatlar yükleniyor…","sp.duzenle":"Düzenle","sp.kaldir":"Çıkar","sp.tasi":"Taşı…","sp.hafta":"Hafta","sp.ort":"bugün ort. {v}",
+ "sp.veriYok":"fiyat verisi yok","sp.hataEkle":"Kaydedilemedi: {e}","Other":"Diğer",
+ "bt.yil3":"3 yıl","bt.yil5":"5 yıl","bt.yil9":"9 yıl",
+}});
+// Sunucudan gelen Türkçe sinyal nedenlerini seçili dile çevirir
+const NEDEN_KALIP=[[/^güçlü yükseliş trendi/,"n.guclu"],[/^düşüş trendi/,"n.dusus"],[/^SMA200 üzerinde/,"n.s200ust"],[/^SMA200 altında/,"n.s200alt"],
+ [/^MACD yukarı/,"n.macdYukari"],[/^MACD aşağı/,"n.macdAsagi"],[/^RSI aşırı satım \((\d+)\)/,"n.rsiSatim"],[/^RSI aşırı alım \((\d+)\)/,"n.rsiAlim"],
+ [/^RSI sağlıklı momentum \((\d+)\)/,"n.rsiSaglikli"],[/^Bollinger alt/,"n.bbAlt"],[/^Bollinger üst/,"n.bbUst"],
+ [/^hacimli yükseliş \(x([\d.]+)\)/,"n.hacimYuk"],[/^hacimli düşüş \(x([\d.]+)\)/,"n.hacimDus"]];
+const nedenCevir=s=>(s||"").split("; ").filter(Boolean).map(n=>{for(const[k,a]of NEDEN_KALIP){const m=n.match(k);
+  if(m)return t(a,{v:m[1]?sayiYaz(parseFloat(m[1]),a.startsWith("n.hacim")?1:0):""});}return n;}).join(" · ");
+const katAd=k=>k==="Other"?t("Other"):k;   // kullanıcı kategorileri olduğu gibi; otomatik "Other" çevrilir
+
+/* ======================= genel durum ve yardımcılar ======================= */
+const KOLON=["sembol","ad","sinyal","puan","fiyat","gunluk_%","haftalik_%","aylik_%","rsi","hacim_x","atr_%","stop","hedef"];
+const IPUCLU=new Set(["puan","hacim_x","atr_%","stop","hedef","rsi"]);
+let veri=[],filtre="HEPSI",sirala="puan",azalan=true,zamanlayici=null,grafik=null,secili=null,periyot="D",istekNo=0,sonDurum=null;
+const $=s=>document.querySelector(s);
+const kacis=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const para=v=>paraYaz(v);
+const fiyatYaz=v=>paraYaz(v);
+const degisim=(v,d=2)=>v===null||v===undefined?"—":`<span class="${v>0?'art':v<0?'eks':''}">${v>0?'+':''}${yuzdeYaz(v,d)}</span>`;
+const sinyalRozet=(s,p)=>`<span class="rozet ${s}">${t("sinyal."+s)}${p!==undefined?` ${p>0?"+":""}${p}`:""}</span>`;
+function bildir(html,{tur="",sure=5000,eylem=null}={}){
+  const d=document.createElement("div");d.className="bildirim "+tur;d.innerHTML=html;
+  if(eylem){const a=document.createElement("a");a.textContent=eylem.ad;a.onclick=e=>{e.stopPropagation();d.remove();eylem.f();};d.appendChild(a);}
+  d.onclick=()=>d.remove();$("#bildirimler").appendChild(d);if(sure)setTimeout(()=>d.remove(),sure);return d;
+}
+
+/* ======================= sayfalar (sol menü) ======================= */
+let sayfa="tarama";
+function sayfaAc(ad){
+  sayfa=["tarama","sepet","backtest","alarm"].includes(ad)?ad:"tarama";
+  const K={tarama:"sTarama",sepet:"sSepet",backtest:"sBacktest",alarm:"sAlarm"};
+  for(const[k,id]of Object.entries(K))$("#"+id).hidden=k!==sayfa;
+  document.querySelectorAll("#menu button").forEach(b=>b.classList.toggle("aktif",b.dataset.s===sayfa));
+  basligiYaz();localStorage.setItem("sayfa",sayfa);
+  if(sayfa==="backtest"&&window.btSayfaAcildi)btSayfaAcildi();
+  if(sayfa==="sepet"&&window.Sepet)Sepet.sayfaAcildi();
+}
+function basligiYaz(){$("#sayfaBaslik").textContent=t("sayfa."+sayfa);$("#sayfaAlt").textContent=t("sayfa."+sayfa+".alt");}
+document.querySelectorAll("#menu button").forEach(b=>b.onclick=()=>sayfaAc(b.dataset.s));
+document.querySelectorAll("#dilSec button").forEach(b=>b.onclick=()=>dilDegistir(b.dataset.dil));
+function dilDugmeleri(){document.querySelectorAll("#dilSec button").forEach(b=>b.classList.toggle("aktif",b.dataset.dil===dil()));}
+
+/* ======================= tarayıcı ======================= */
+document.querySelectorAll("#piyasalar button").forEach(b=>b.onclick=()=>baslat(b.dataset.p));
+$("#ara").oninput=ciz;$("#sektor").onchange=ciz;$("#sadeceSepet").onchange=ciz;
+$("#perde").onclick=kapat;
+document.addEventListener("keydown",e=>{
+  if(e.key==="/"&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();$("#genelAra").focus();return;}
+  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  const panelAcik=$("#panel").classList.contains("acik");
+  if(panelAcik&&grafik&&grafik.d&&grafik.katman.tus(e)){e.preventDefault();return;}
+  if(e.key==="Escape"){if($("#ekleModal").classList.contains("acik"))Sepet.modalKapat();else kapat();}
+});
+async function baslat(p){
+  document.querySelectorAll("#piyasalar button").forEach(b=>{b.classList.toggle("aktif",b.dataset.p===p);b.disabled=true});
+  veri=[];ciz();
+  await fetch("/api/tara?piyasa="+p);
+  $("#ilerleme").style.display="block";
+  clearInterval(zamanlayici);zamanlayici=setInterval(yokla,700);yokla();
+}
+async function yokla(){
+  const d=await (await fetch("/api/durum")).json();
+  sonDurum=d;veri=d.sonuclar;
+  $("#ilerleme div").style.width=(d.toplam?d.biten/d.toplam*100:0)+"%";
+  if(d.piyasa)document.querySelectorAll("#piyasalar button").forEach(b=>b.classList.toggle("aktif",b.dataset.p===d.piyasa));
+  bilgiYaz();sektorDoldur();ciz();
+  if(!d.calisiyor){clearInterval(zamanlayici);$("#ilerleme").style.display="none";
+    document.querySelectorAll("#piyasalar button").forEach(b=>b.disabled=false);}
+}
+function bilgiYaz(){
+  const d=sonDurum;if(!d){$("#bilgi").textContent="";return;}
+  if(d.hata)$("#bilgi").textContent=d.hata.startsWith("liste: ")?t("tr.listeHata",{e:d.hata.slice(7)}):d.hata;
+  else if(d.calisiyor)$("#bilgi").textContent=t("tr.taraniyor",{b:d.biten,n:d.toplam||"?"});
+  else if(d.piyasa)$("#bilgi").textContent=t("tr.bitti",{n:veri.length,tarih:(d.kaynak||"").replace("(önbellek)",t("tr.onbellek"))})
+    +(d.eksik.length?" · "+t("tr.veriYok",{l:d.eksik.join(", ")}):"");
+}
+function sektorDoldur(){
+  const sec=$("#sektor"),mevcut=sec.value;
+  const ss=[...new Set(veri.map(s=>s.sektor))].sort();
+  sec.innerHTML=`<option value="">${kacis(t("tr.tumSektor"))}</option>`+ss.map(s=>`<option value="${kacis(s)}">${kacis(sektorAd(s))}</option>`).join("");
+  sec.value=mevcut;
+}
+function ciz(){
+  $("#filtreler").hidden=!veri.length;
+  if(!veri.length){
+    $("#kartlar").innerHTML="";
+    if(!(sonDurum&&sonDurum.calisiyor))$("#tablo").innerHTML=`<div class="bos-durum"><div class="ikon">📈</div><h3>${t("tr.bos.baslik")}</h3><p>${t("tr.bos.metin")}</p>
+      <div class="dugmeler"><button class="birincil" data-p="sp500">S&amp;P 500</button><button data-p="ndx">Nasdaq-100</button></div></div>`;
+    else $("#tablo").innerHTML="";
+    document.querySelectorAll("#tablo [data-p]").forEach(b=>b.onclick=()=>baslat(b.dataset.p));
+    return;
+  }
+  const say=k=>veri.filter(s=>s.sinyal===k).length;
+  $("#kartlar").innerHTML=[["HEPSI","var(--mavi)",veri.length],["AL","var(--al)",say("AL")],["BEKLE","var(--bekle)",say("BEKLE")],["SAT","var(--sat)",say("SAT")]].map(([k,r,n])=>
+    `<div class="kart ${filtre===k?'secili':''}" data-k="${k}"><div class="e"><i style="background:${r}"></i>${t("kart."+k)}</div>
+     <div class="s">${sayiYaz(n,0)}</div><div class="a">${k==="HEPSI"?"&nbsp;":t("kart.alt",{y:sayiYaz(100*n/veri.length,0)})}</div></div>`).join("");
+  document.querySelectorAll(".kart").forEach(k=>k.onclick=()=>{filtre=k.dataset.k;ciz()});
+  const q=$("#ara").value.trim().toUpperCase(),sek=$("#sektor").value,ss=$("#sadeceSepet").checked;
+  let l=veri.filter(s=>(filtre==="HEPSI"||s.sinyal===filtre)&&(!sek||s.sektor===sek)&&(!ss||Sepet.var(s.sembol))&&
+    (!q||s.sembol.includes(q)||s.ad.toUpperCase().includes(q)));
+  l.sort((a,b)=>{let x=a[sirala],y=b[sirala];const r=typeof x==="string"?x.localeCompare(y):x-y;return azalan?-r:r});
+  let h="<table><thead><tr><th></th>"+KOLON.map(k=>`<th data-k="${k}" ${IPUCLU.has(k)?`title="${kacis(t("kol.i."+k))}"`:""}>${t("kol."+k)}${sirala===k?(azalan?" ▼":" ▲"):""}</th>`).join("")+"</tr></thead><tbody>";
+  for(const s of l){
+    const v=Sepet.var(s.sembol);
+    h+=`<tr data-s="${kacis(s.sembol)}"><td><button class="yildiz ${v?"dolu":""}" data-y="${kacis(s.sembol)}">${v?"★":"☆"}</button></td>
+    <td><b>${kacis(s.sembol)}</b></td><td class="ad" title="${kacis(s.ad)} · ${kacis(sektorAd(s.sektor))}">${kacis(s.ad)}</td>
+    <td>${sinyalRozet(s.sinyal)}</td><td>${s.puan>0?"+":""}${s.puan}</td>
+    <td>${para(s.fiyat)}</td><td>${degisim(s["gunluk_%"])}</td><td>${degisim(s["haftalik_%"])}</td><td>${degisim(s["aylik_%"])}</td>
+    <td>${sayiYaz(s.rsi,1)}</td><td>${sayiYaz(s.hacim_x,2)}×</td><td>${yuzdeYaz(s["atr_%"])}</td><td>${para(s.stop)}</td><td>${para(s.hedef)}</td></tr>`;
+  }
+  $("#tablo").innerHTML=h+"</tbody></table>"+(l.length?"":`<div class="bos">${t("tr.eslesmeYok")}</div>`);
+  document.querySelectorAll("#tablo th[data-k]").forEach(th=>th.onclick=()=>{const k=th.dataset.k;azalan=sirala===k?!azalan:true;sirala=k;ciz()});
+  document.querySelectorAll("#tablo tbody tr[data-s]").forEach(r=>r.onclick=()=>grafikAc(veri.find(s=>s.sembol===r.dataset.s)));
+  document.querySelectorAll("#tablo .yildiz").forEach(b=>b.onclick=e=>{e.stopPropagation();
+    const s=veri.find(x=>x.sembol===b.dataset.y);Sepet.yildiz(s.sembol,{ad:s.ad,sektor:s.sektor});});
+}
+
+/* ======================= grafik paneli ======================= */
+function grafikAc(s){
+  secili=s;
+  panelBasligi();
+  $("#perde").classList.add("acik");$("#panel").classList.add("acik");
+  if(!grafik){grafik=new Grafik($("#grafik"));katmanKur(new CizimKatmani(grafik));kutulariEsitle();}
+  grafik.katman.yukle(s.sembol);alarmlariGrafigeVer();
+  grafik.boyutla();
+  grafik.seviyeler=[{f:s.stop,ad:t("p.stop"),renk:"#ef5350"},{f:s.hedef,ad:t("p.hedef"),renk:"#26a69a"}].filter(x=>x.f>0);
+  veriYukle();
+  if(window.yanKartYenile)yanKartYenile();
+}
+function panelBasligi(){
+  const s=secili;if(!s)return;
+  const v=Sepet.var(s.sembol);
+  $("#panelUst").innerHTML=`<h2>${kacis(s.sembol)}</h2><span class="mini">${kacis(s.ad)}${s.sektor?" · "+kacis(sektorAd(s.sektor)):""}</span>
+    ${s.taramada===false?"":sinyalRozet(s.sinyal,s.puan)}
+    <span class="mini">${t("p.fiyat")} <b id="panelFiyat">${s.fiyat?para(s.fiyat):"—"}</b></span>
+    ${s.stop>0?`<span class="mini">${t("p.stop")} <b style="color:var(--sat)">${para(s.stop)}</b></span>`:""}
+    ${s.hedef>0?`<span class="mini">${t("p.hedef")} <b style="color:var(--al)">${para(s.hedef)}</b></span>`:""}
+    ${s.rsi!==undefined&&s.rsi!=="—"?`<span class="mini">RSI <b>${sayiYaz(s.rsi,1)}</b></span>`:""}
+    <button id="panelYildiz" class="${v?"":"hayalet"}" style="${v?"color:var(--bekle)":""}">${v?t("p.sepette"):t("p.sepeteEkle")}</button>
+    <button class="kapat" onclick="kapat()">${t("p.kapat")}</button>`;
+  $("#panelYildiz").onclick=()=>Sepet.yildiz(s.sembol,{ad:s.ad,sektor:s.sektor});
+  $("#nedenler").innerHTML=`<b>${t("p.nedenler")}</b> `+kacis(s.taramada===false?t("p.taramadaYok"):nedenCevir(s.nedenler)||t("p.nedenYok"));
+}
+// tarama sonucunda olmayan bir sembolün grafiğini de açabilmek için (arama, sepet, alarm, backtest)
+function sembolGrafikAc(sembol,bilgi={}){
+  const s=veri.find(x=>x.sembol===sembol);
+  if(s)return grafikAc(s);
+  const a=window.Sepet&&Sepet.analiz(sembol);   // sepet sayfasındaki güncel analiz varsa onu kullan
+  grafikAc(a?{...a,ad:bilgi.ad||a.ad||"",sektor:bilgi.sektor||a.sektor||""}
+    :{sembol,ad:bilgi.ad||"",sektor:bilgi.sektor||"",sinyal:"BEKLE",puan:0,fiyat:guncelFiyat(sembol)||0,stop:0,hedef:0,rsi:"—",taramada:false});
+}
+async function veriYukle(){
+  const no=++istekNo;
+  grafik.durumMesaji(t("g.yukleniyor"));
+  try{
+    const r=await fetch(`/api/grafik?sembol=${encodeURIComponent(secili.sembol)}&periyot=${periyot}`);
+    const d=await r.json();
+    if(no!==istekNo)return;
+    if(!r.ok||d.hata)return grafik.durumMesaji(r.status===404?t("p.periyotYok"):t("p.veriYok"));
+    grafik.yukle(d,`${secili.sembol} · ${t("per."+periyot)}`);
+    if(!secili.fiyat&&d.c.length){secili.fiyat=d.c[d.c.length-1];$("#panelFiyat").textContent=para(secili.fiyat);}
+    if(window.yanKartVeriGeldi)yanKartVeriGeldi();
+  }catch(e){if(no===istekNo)grafik.durumMesaji(t("p.veriYok"));}
+}
+function periyotYaz(){document.querySelectorAll("#periyotlar button").forEach(b=>b.textContent=t("per."+b.dataset.p));}
+document.querySelectorAll("#periyotlar button").forEach(b=>b.onclick=()=>{
+  periyot=b.dataset.p;document.querySelectorAll("#periyotlar button").forEach(x=>x.classList.toggle("aktif",x===b));veriYukle();});
+document.querySelectorAll("#arac input[data-g]").forEach(k=>k.onchange=()=>{
+  grafik.goster[k.dataset.g]=k.checked;localStorage.setItem("gosterge",JSON.stringify(grafik.goster));grafik.ciz();});
+function kutulariEsitle(){document.querySelectorAll("#arac input[data-g]").forEach(k=>k.checked=!!grafik.goster[k.dataset.g]);}
+$("#sifirla").onclick=()=>{grafik.sifirla();grafik.ciz();};
+function kapat(){$("#perde").classList.remove("acik");$("#panel").classList.remove("acik");istekNo++;}
+
+/* ======================= çizim araç çubuğu ======================= */
+const IKON={
+ imlec:'<path d="M12 3v7M12 14v7M3 12h7M14 12h7"/>',
+ trend:'<path d="M6.5 17.5 17.5 6.5"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/>',
+ isin:'<circle cx="5" cy="19" r="2"/><circle cx="12" cy="12" r="2"/><path d="M6.5 17.5l4-4M13.5 10.5 21 3"/>',
+ uzatilmis:'<path d="M2 22 22 2"/><circle cx="8" cy="16" r="2" fill="#131722"/><circle cx="16" cy="8" r="2" fill="#131722"/>',
+ ok:'<path d="M5 19 19 5M11 5h8v8"/>',
+ yatay:'<path d="M2 12h8M14 12h8"/><circle cx="12" cy="12" r="2"/>',
+ yatayIsin:'<circle cx="5" cy="12" r="2"/><path d="M7 12h15"/>',
+ dikey:'<path d="M12 2v8M12 14v8"/><circle cx="12" cy="12" r="2"/>',
+ kanal:'<path d="M3 14 14 3M10 21 21 10"/><circle cx="3" cy="14" r="1.5"/><circle cx="21" cy="10" r="1.5"/>',
+ fib:'<path d="M3 5h18M3 10h18M3 15h18M3 20h14"/><circle cx="19.5" cy="20" r="1.8"/><circle cx="4.5" cy="5" r="0" />',
+ fibUzatma:'<path d="M10 5h11M10 11h11M10 17h11"/><path d="M3 20l3-9 3 6"/>',
+ xabcd:'<path d="M3 18 7 6l5 8 5-10 4 12"/><path d="M3 18l9-4 9 2" stroke-dasharray="2 2"/>',
+ abcd:'<path d="M3 18 9 6l6 8 6-10"/><circle cx="3" cy="18" r="1.5"/><circle cx="21" cy="4" r="1.5"/>',
+ basomuz:'<path d="M2 18 6 10l3 4 3-10 3 10 3-4 4 8"/><path d="M2 14h20" stroke-dasharray="2 2"/>',
+ elliott:'<path d="M2 20 6 12l3 3 6-11 3 5 4-7"/>',
+ uzun:'<rect x="4" y="4" width="16" height="8" stroke="#089981" fill="rgba(8,153,129,.25)"/><rect x="4" y="12" width="16" height="7" stroke="#f23645" fill="rgba(242,54,69,.25)"/>',
+ kisa:'<rect x="4" y="5" width="16" height="7" stroke="#f23645" fill="rgba(242,54,69,.25)"/><rect x="4" y="12" width="16" height="8" stroke="#089981" fill="rgba(8,153,129,.25)"/>',
+ fiyatAraligi:'<path d="M12 4v16M8.5 7.5 12 4l3.5 3.5M8.5 16.5 12 20l3.5-3.5M5 3h14M5 21h14"/>',
+ tarihAraligi:'<path d="M4 12h16M7.5 8.5 4 12l3.5 3.5M16.5 8.5 20 12l-3.5 3.5M3 5v14M21 5v14"/>',
+ tarihFiyat:'<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M12 7v10M7 12h10"/>',
+ firca:'<path d="M14 10 21 3"/><path d="M4 20c2.5 0 4.5-1 5-3.5.4-2 2.6-3 4.2-1.5 1.5 1.5.5 4-1.6 4.8C9.5 20.6 6 20.4 4 20z"/>',
+ vurgulayici:'<path d="M14 4l6 6-8.5 8.5H6v-5.5z"/><path d="M3 21h9"/>',
+ dikdortgen:'<rect x="3" y="6" width="18" height="12" rx="1"/>',
+ elips:'<ellipse cx="12" cy="12" rx="9" ry="6.5"/>',
+ ucgen:'<path d="M12 4 21 20H3z"/>',
+ metin:'<path d="M5 5h14M12 5v15M9 20h6"/>',
+ simge:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0"/><circle cx="9" cy="10" r=".7" fill="currentColor"/><circle cx="15" cy="10" r=".7" fill="currentColor"/>',
+ alarm:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+ cetvel:'<path d="M3 17 17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+ yakin:'<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M10 7v6M7 10h6"/>',
+ uzak:'<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M7 10h6"/>',
+ miknatis:'<path d="M6 3v9a6 6 0 0 0 12 0V3h-4v9a2 2 0 0 1-4 0V3z"/><path d="M6 7h4M14 7h4"/>',
+ moddaKal:'<path d="M4 20l1-4L15 6l3 3L8 19z"/><rect x="14" y="15" width="7" height="6" rx="1"/><path d="M15.5 15v-1.5a2 2 0 0 1 4 0V15"/>',
+ kilit:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+ goz:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+ cop:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>',
+};
+const svg=k=>`<svg viewBox="0 0 24 24">${IKON[k]}</svg>`;
+const EMOJI=["🚀","📈","📉","💰","🔥","⭐","✅","❌","⚠️","👍","👎","🎯","💎","🐂","🐻","⬆️","⬇️","❗","❓","🔔","💡","🏁","🧱","🌙"];
+// [araç, sözlük anahtarı, simge]; adlar çizim sırasında t() ile çevrilir
+const GRUPLAR=[
+ {araclar:[["imlec","cz.imlec"]]},
+ {baslik:"cz.cizgiler",araclar:[["trend","cz.trend"],["isin","cz.isin"],["uzatilmis","cz.uzatilmis"],["ok","cz.ok"],["yatay","cz.yatay"],["yatayIsin","cz.yatayIsin"],["dikey","cz.dikey"],["kanal","cz.kanal"]]},
+ {baslik:"cz.fib",araclar:[["fib","cz.fibD"],["fibUzatma","cz.fibUzatma"]]},
+ {baslik:"cz.formasyon",araclar:[["xabcd","cz.xabcd"],["abcd","cz.abcd"],["basomuz","cz.basomuz"],["elliott","cz.elliott"]]},
+ {baslik:"cz.tahmin",araclar:[["uzun","cz.uzun"],["kisa","cz.kisa"],["fiyatAraligi","cz.fiyatAraligi"],["tarihAraligi","cz.tarihAraligi"],["tarihFiyat","cz.tarihFiyat"]]},
+ {baslik:"cz.firca",araclar:[["firca","cz.fircaA"],["vurgulayici","cz.vurgulayici"],["dikdortgen","cz.dikdortgen"],["elips","cz.elips"],["ucgen","cz.ucgen"]]},
+ {araclar:[["metin","cz.metin"]]},
+ {emoji:true,araclar:[["simge","cz.simge"]]},
+ "ayrac",
+ {araclar:[["alarm","cz.alarm"]]},
+ {araclar:[["cetvel","cz.cetvel"]]},
+ {baslik:"cz.yakinlastirma",araclar:[["yakinlastir","cz.yakinlastir","yakin"],["!uzaklastir","cz.uzaklastir","uzak"]]},
+ "ayrac",
+ {anahtar:"miknatis",ad:"cz.miknatis"},
+ {anahtar:"moddaKal",ad:"cz.moddaKal"},
+ {anahtar:"kilit",ad:"cz.kilit"},
+ {anahtar:"gizli",ad:"cz.gizli",ikon:"goz"},
+ "ayrac",
+ {eylem:"!sil",ad:"cz.sil",ikon:"cop"},
+];
+const grupSecim={};   // her grubun son seçilen aracı
+function aracCubuguCiz(){
+  const k=grafik.katman,kap=$("#araclar");kap.innerHTML="";
+  GRUPLAR.forEach((g,gi)=>{
+    if(g==="ayrac"){kap.insertAdjacentHTML("beforeend",'<div class="ayrac"></div>');return;}
+    const d=document.createElement("div");d.className="agrp";
+    const b=document.createElement("button");b.className="abtn";
+    if(g.anahtar){
+      b.innerHTML=svg(g.ikon||g.anahtar);b.title=t(g.ad);b.classList.toggle("aktif",k[g.anahtar]);
+      b.onclick=()=>{k[g.anahtar]=!k[g.anahtar];k.ayarKaydet();};
+    }else if(g.eylem){
+      b.innerHTML=svg(g.ikon);b.title=t(g.ad);
+      b.onclick=()=>{if(k.cizimler.length&&confirm(t("cz.silSoru",{s:secili.sembol,n:k.cizimler.length})))k.hepsiniSil();};
+    }else{
+      const sec=grupSecim[gi]||g.araclar[0],[a,ad,ik]=sec;
+      b.innerHTML=svg(ik||a);b.title=t(ad);
+      b.classList.toggle("aktif",g.araclar.some(x=>x[0]===k.arac));
+      if(g.araclar.length>1||g.emoji)b.classList.add("cok");
+      b.onclick=()=>aracCalistir(gi,sec);
+      if(g.araclar.length>1){
+        const m=document.createElement("div");m.className="acilir";
+        if(g.baslik)m.insertAdjacentHTML("beforeend",`<div class="baslik">${t(g.baslik)}</div>`);
+        for(const x of g.araclar){
+          const mb=document.createElement("button");mb.innerHTML=svg(x[2]||x[0])+kacis(t(x[1]));
+          mb.classList.toggle("aktif",x[0]===k.arac);mb.onclick=()=>aracCalistir(gi,x);m.appendChild(mb);
+        }
+        d.appendChild(m);
+      }
+      if(g.emoji){
+        const m=document.createElement("div");m.className="acilir";
+        m.insertAdjacentHTML("beforeend",`<div class="baslik">${t("cz.simgeSec")}</div>`);
+        const izgara=document.createElement("div");izgara.className="emojiler";
+        for(const e of EMOJI){const eb=document.createElement("button");eb.textContent=e;
+          eb.onclick=()=>{k.simge=e;k.aracSec("simge");};izgara.appendChild(eb);}
+        m.appendChild(izgara);d.appendChild(m);
+      }
+    }
+    d.prepend(b);kap.appendChild(d);
+  });
+}
+function aracCalistir(gi,x){
+  const k=grafik.katman;
+  if(x[0]==="!uzaklastir"){grafik.yakinlas(1.6,(grafik.W-SAG)/2);grafik.ciz();return;}
+  grupSecim[gi]=x;
+  k.aracSec(k.arac===x[0]&&x[0]!=="imlec"?"imlec":x[0]);
+}
+function katmanKur(k){
+  k.onDegisim=aracCubuguCiz;
+  k.onAlarmEkle=f=>alarmKur(secili.sembol,f);
+  k.onAlarmTasi=a=>alarmIstek("/api/alarm/guncelle",{id:a.id,fiyat:a.fiyat,guncel:guncelFiyat(a.sembol)});
+  k.onAlarmSil=a=>alarmIstek("/api/alarm/sil",{id:a.id});
+  aracCubuguCiz();
+}
+
+/* ======================= fiyat alarmları ======================= */
+let alarmlar=[];
+const gorulen=new Set(JSON.parse(localStorage.getItem("gorulenAlarm")||"[]"));
+function guncelFiyat(sembol){
+  if(grafik&&grafik.d&&secili&&secili.sembol===sembol)return grafik.d.c[grafik.d.c.length-1];
+  const s=veri.find(x=>x.sembol===sembol);if(s)return s.fiyat;
+  const a=window.Sepet&&Sepet.analiz(sembol);return a?a.fiyat:null;
+}
+async function alarmIstek(yol,govde){
+  try{
+    const r=await fetch(yol,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(govde)});
+    if(!r.ok)throw new Error((await r.json()).hata||"error");
+  }catch(e){alert(t("al.basarisiz",{e:e.message}));}
+  await alarmYenile();
+}
+async function alarmKur(sembol,fiyat,not=""){
+  if("Notification" in window&&Notification.permission==="default")Notification.requestPermission();
+  await alarmIstek("/api/alarm",{sembol,fiyat,not,guncel:guncelFiyat(sembol)});
+}
+function alarmlariGrafigeVer(){
+  if(!grafik||!secili)return;
+  const k=grafik.katman;if(k.surukle&&k.surukle.tur==="alarm")return;
+  k.alarmlar=alarmlar.filter(a=>a.sembol===secili.sembol&&!a.tetiklendi);
+  if(k.seciliAlarm)k.seciliAlarm=k.alarmlar.find(a=>a.id===k.seciliAlarm.id)||null;
+  k.menuGuncelle();grafik.ciz();
+}
+async function alarmYenile(){
+  try{alarmlar=await (await fetch("/api/alarmlar")).json();}catch{return;}
+  for(const a of alarmlar)if(a.tetiklendi&&!gorulen.has(a.id)){gorulen.add(a.id);alarmCaldi(a);}
+  localStorage.setItem("gorulenAlarm",JSON.stringify([...gorulen].slice(-500)));
+  const n=alarmlar.filter(a=>!a.tetiklendi).length;
+  $("#alarmSay").textContent=n||"";
+  alarmListesiCiz();alarmlariGrafigeVer();
+}
+function alarmListesiCiz(){
+  const l=[...alarmlar].sort((a,b)=>(!!a.tetiklendi-!!b.tetiklendi)||a.sembol.localeCompare(b.sembol));
+  $("#alarmListe").innerHTML=l.length?l.map(a=>`<div class="alarm ${a.tetiklendi?"tetik":""}">
+    <div class="ikon">${a.tetiklendi?"🔔":a.yon==="yukari"?"↗":"↘"}</div>
+    <div class="bilgi"><b>${kacis(a.sembol)}</b> ${a.yon==="yukari"?t("al.yukari"):t("al.asagi")} <b>${fiyatYaz(a.fiyat)}</b><br>
+    ${a.tetiklendi?`<span style="color:var(--turuncu)">${t("al.caldi",{t:kacis(a.tetiklendi),f:fiyatYaz(a.tetik_fiyat)})}</span>`
+      :t("al.bekliyor",{f:a.son_fiyat!=null?fiyatYaz(a.son_fiyat):"—"})}
+    ${a.not?`<br><i>${kacis(a.not)}</i>`:""}</div>
+    <button data-git="${kacis(a.sembol)}">${t("al.grafik")}</button><button class="hayalet" data-sil="${a.id}">${t("genel.sil")}</button></div>`).join("")
+    :`<div class="bos" style="padding:50px 20px">${t("al.bos")}</div>`;
+  document.querySelectorAll("#alarmListe [data-sil]").forEach(b=>b.onclick=()=>alarmIstek("/api/alarm/sil",{id:b.dataset.sil}));
+  document.querySelectorAll("#alarmListe [data-git]").forEach(b=>b.onclick=()=>sembolGrafikAc(b.dataset.git));
+}
+function alarmCaldi(a){
+  const metin=t("al.mesaj",{s:a.sembol,f:fiyatYaz(a.fiyat),yon:t("al.yon."+a.yon),g:fiyatYaz(a.tetik_fiyat)});
+  bildir(`<b>${t("al.baslik")}</b><br>${kacis(metin)}${a.not?"<br><i>"+kacis(a.not)+"</i>":""}`,{tur:"alarm",sure:30000});
+  try{const ac=new AudioContext();[0,0.25,0.5].forEach(z=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;
+    g.gain.setValueAtTime(0.15,ac.currentTime+z);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+z+0.2);
+    o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+z);o.stop(ac.currentTime+z+0.2);});}catch{}
+  if("Notification" in window&&Notification.permission==="granted")new Notification(t("al.baslik"),{body:metin});
+}
+$("#alarmTemizle").onclick=()=>alarmIstek("/api/alarm/temizle",{});
+$("#afEkle").onclick=()=>{
+  const s=$("#afSembol").value.trim().toUpperCase(),f=parseFloat($("#afFiyat").value.replace(",","."));
+  if(!s||!(f>0))return alert(t("al.gecersiz"));
+  alarmKur(s,f,$("#afNot").value.trim());$("#afFiyat").value="";$("#afNot").value="";
+};
+$("#alarmEkleBtn").onclick=()=>{
+  const g=guncelFiyat(secili.sembol);
+  const c=prompt(t("al.soru",{s:secili.sembol,f:g!=null?fiyatYaz(g):"—"}),g!=null?g.toFixed(2):"");
+  if(c===null)return;const f=parseFloat(c.replace(",","."));
+  if(!(f>0))return alert(t("al.fiyatGir"));
+  alarmKur(secili.sembol,f);
+};
+
+/* ======================= dil değişince yeniden çiz ======================= */
+function hepsiniYenidenYaz(){
+  dilDugmeleri();basligiYaz();periyotYaz();bilgiYaz();
+  if(veri.length)sektorDoldur();ciz();alarmListesiCiz();
+  if(secili&&$("#panel").classList.contains("acik")){panelBasligi();
+    grafik.seviyeler=[{f:secili.stop,ad:t("p.stop"),renk:"#ef5350"},{f:secili.hedef,ad:t("p.hedef"),renk:"#26a69a"}].filter(x=>x.f>0);
+    if(grafik.d)grafik.yukle(grafik.d,`${secili.sembol} · ${t("per."+periyot)}`);}
+  if(grafik){aracCubuguCiz();grafik.katman.menuGuncelle();grafik.ciz();}
+}
+document.addEventListener("dilDegisti",hepsiniYenidenYaz);
+</script>
+<script src="/grafik.js"></script>
+<script src="/cizim.js"></script>
+<script src="/sepet.js"></script>
+<script src="/backtest.js"></script>
+<script src="/paneller.js"></script>
+<script>
+// başlangıç: önceki taramayı ve sayfayı geri yükle
+dilDugmeleri();periyotYaz();
+sayfaAc(localStorage.getItem("sayfa")||"tarama");
+fetch("/api/durum").then(r=>r.json()).then(d=>{sonDurum=d;if(d.sonuclar.length||d.calisiyor){veri=d.sonuclar;
+  if(d.calisiyor){$("#ilerleme").style.display="block";zamanlayici=setInterval(yokla,700);}bilgiYaz();sektorDoldur();
+  if(d.piyasa)document.querySelectorAll("#piyasalar button").forEach(b=>b.classList.toggle("aktif",b.dataset.p===d.piyasa));}ciz();});
+setInterval(alarmYenile,15000);alarmYenile();
+</script>
+</body></html>
