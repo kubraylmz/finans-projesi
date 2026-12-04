@@ -139,6 +139,44 @@ td.ad{max-width:230px;overflow:hidden;text-overflow:ellipsis;color:var(--soluk)}
 .hisse-kart:hover .hk-menu{display:flex}
 .hisse-kart:hover .hk-ust .rozet{visibility:hidden}
 .hk-menu button{padding:3px 8px;font-size:12px;background:var(--kart2)}
+/* sepet görünüm seçenekleri (kart / liste / kompakt) */
+.sp-gorunum{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative}
+.sp-gorunum .segment button{padding:5px 12px;font-size:12.5px}
+.sp-sira[hidden]{display:none}
+.sp-sira{display:inline-flex;align-items:center;gap:2px;font-size:12px;color:var(--soluk);background:var(--kart2);border-radius:999px;padding:3px 4px 3px 10px}
+.sp-sira button{border:0;background:transparent;padding:0 6px;color:var(--soluk);font-size:12px}
+.sp-sira button:hover{color:var(--yazi);background:transparent}
+#spSutunMenu{position:absolute;right:0;top:calc(100% + 6px);background:var(--kart);border:1px solid var(--cizgi2);border-radius:12px;box-shadow:var(--golge);padding:6px;z-index:15;min-width:200px}
+#spSutunMenu label{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;cursor:pointer;font-size:13px;user-select:none}
+#spSutunMenu label:hover{background:var(--kart2)}
+#spSutunMenu .alt{border-top:1px solid var(--cizgi);margin-top:6px;padding-top:6px}
+#spSutunMenu .alt button{width:100%;font-size:12.5px}
+.kat-ac{border:0;background:transparent;padding:0;width:18px;color:var(--soluk);font-size:12px;line-height:1}
+.kat-ac:hover{background:transparent;color:var(--yazi)}
+.kategori.kapali .hisse-izgara{display:none}
+.kategori.kapali{margin-bottom:12px}
+.sl-kap{background:var(--kart);border:1px solid var(--cizgi);border-radius:var(--yaricap);overflow:auto;max-height:calc(100vh - 190px)}
+.sl-kap.kompakt{max-width:560px}
+.sl-tablo td.sl-sol,.sl-tablo th.sl-sol{text-align:left}
+.sl-tablo td.sl-ad,.sl-tablo td.sl-not{max-width:220px;overflow:hidden;text-overflow:ellipsis;color:var(--soluk)}
+.sl-tablo td.sl-not{font-style:italic}
+.sl-satir{cursor:pointer}
+.sl-satir:hover{background:#1a2030}
+.sl-satir.suruklenen{opacity:.4}
+.sl-fiyat{font-weight:600}
+.sl-spark svg{display:block;width:96px;height:24px;margin-left:auto}
+.sl-nokta{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:9px;vertical-align:middle;background:var(--soluk2)}
+.sl-nokta.AL{background:var(--al)}.sl-nokta.SAT{background:var(--sat)}.sl-nokta.BEKLE{background:var(--bekle)}
+.sl-tablo th.sl-islem,.sl-tablo td.sl-islem{width:64px;padding:4px 8px;text-align:right;cursor:default}
+.sl-islem button{visibility:hidden;padding:2px 7px;font-size:12px;background:var(--kart2)}
+.sl-satir:hover .sl-islem button{visibility:visible}
+.sl-grup td{background:var(--yuzey);text-align:left;padding:7px 12px;cursor:default}
+.sl-grup .kat-ust{margin:0}
+.sl-grup .kat-ust h3{font-size:13px}
+.sl-grup:hover .kat-btn{opacity:1}
+.sl-tablo tbody.surukle-ustu{outline:1px dashed var(--mavi);outline-offset:-1px;background:rgba(79,124,255,.08)}
+.sl-bos td{text-align:center;color:var(--soluk2);font-size:12.5px}
+.kompakt th,.kompakt td{padding:5px 10px;font-size:13px}
 .kat-bos{grid-column:1/-1;border:1px dashed var(--cizgi2);border-radius:var(--yaricap);padding:18px;text-align:center;color:var(--soluk2);font-size:13px}
 
 /* ---------------- modal ve bildirim */
@@ -343,6 +381,13 @@ td.ad{max-width:230px;overflow:hidden;text-overflow:ellipsis;color:var(--soluk)}
     <button id="kategoriEkleBtn" data-i18n="sp.yeniKategori"></button>
     <button class="hayalet" id="sepetYenileBtn" data-i18n="sp.yenile"></button>
     <span class="not" id="sepetBilgi"></span>
+    <div class="sp-gorunum">
+      <span class="sp-sira" id="spSira" hidden></span>
+      <div class="segment" id="spGrup"><button data-v="kategori" data-i18n="sp.grup.kategori"></button><button data-v="yok" data-i18n="sp.grup.yok"></button></div>
+      <div class="segment" id="spGorunum"><button data-v="kart" data-i18n="sp.g.kart"></button><button data-v="liste" data-i18n="sp.g.liste"></button><button data-v="kompakt" data-i18n="sp.g.kompakt"></button></div>
+      <button class="hayalet" id="spSutunBtn" data-i18n="sp.sutunlar"></button>
+      <div id="spSutunMenu" hidden></div>
+    </div>
   </div>
   <div id="sepetIcerik"></div>
 </section>
@@ -513,6 +558,10 @@ en:{
  "sp.katSilSoru":"Delete “{k}”? Its {n} stocks will move to “Other”.","sp.bilgi":"{n} stocks · {k} categories · prices refresh every 2 min",
  "sp.yukleniyor":"Loading prices…","sp.duzenle":"Edit","sp.kaldir":"Remove","sp.tasi":"Move to…","sp.hafta":"Week","sp.ort":"avg today {v}",
  "sp.veriYok":"no price data","sp.hataEkle":"Could not save: {e}","Other":"Other",
+ "sp.g.kart":"Cards","sp.g.liste":"List","sp.g.kompakt":"Compact","sp.grup.kategori":"By category","sp.grup.yok":"Single list",
+ "sp.sutunlar":"⚙ Columns","sp.sutun.varsayilan":"Reset to default","sp.sira":"Sorted by {k}","sp.siraTemizle":"Clear sorting",
+ "sp.katKapat":"Collapse","sp.katAc":"Expand","kol.degisim":"Chg","kol.grafik":"60 days",
+ "kol.i.degisim":"Price change since the previous close","kol.i.grafik":"Last 60 daily closes; sorts by the 60-day change",
  "bt.yil3":"3 years","bt.yil5":"5 years","bt.yil9":"9 years",
 },
 tr:{
@@ -580,6 +629,10 @@ tr:{
  "sp.katSilSoru":"“{k}” silinsin mi? İçindeki {n} hisse “Diğer”e taşınır.","sp.bilgi":"{n} hisse · {k} kategori · fiyatlar 2 dk'da bir yenilenir",
  "sp.yukleniyor":"Fiyatlar yükleniyor…","sp.duzenle":"Düzenle","sp.kaldir":"Çıkar","sp.tasi":"Taşı…","sp.hafta":"Hafta","sp.ort":"bugün ort. {v}",
  "sp.veriYok":"fiyat verisi yok","sp.hataEkle":"Kaydedilemedi: {e}","Other":"Diğer",
+ "sp.g.kart":"Kartlar","sp.g.liste":"Liste","sp.g.kompakt":"Kompakt","sp.grup.kategori":"Kategoriye göre","sp.grup.yok":"Tek liste",
+ "sp.sutunlar":"⚙ Sütunlar","sp.sutun.varsayilan":"Varsayılana dön","sp.sira":"Sıralama: {k}","sp.siraTemizle":"Sıralamayı kaldır",
+ "sp.katKapat":"Daralt","sp.katAc":"Genişlet","kol.degisim":"Değişim","kol.grafik":"60 gün",
+ "kol.i.degisim":"Önceki kapanıştan bu yana fiyat farkı","kol.i.grafik":"Son 60 günlük kapanış; 60 günlük değişime göre sıralar",
  "bt.yil3":"3 yıl","bt.yil5":"5 yıl","bt.yil9":"9 yıl",
 }});
 // Sunucudan gelen Türkçe sinyal nedenlerini seçili dile çevirir

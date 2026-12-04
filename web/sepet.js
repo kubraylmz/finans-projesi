@@ -37,13 +37,89 @@
     yukleniyor = false; ciz();
   }
 
+  // ------------------------------------------------------------ görünüm ayarları (tarayıcıda saklanır)
+  // kart: büyük kartlar · liste: TradingView izleme listesi gibi seçilebilir sütunlu tablo · kompakt: sembol, son, değişim, %
+  const SUTUNLAR = ["ad", "kategori", "fiyat", "degisim", "gunluk_%", "haftalik_%", "aylik_%", "grafik",
+    "sinyal", "puan", "rsi", "hacim_x", "atr_%", "stop", "hedef", "not"];
+  const KOMPAKT = ["fiyat", "degisim", "gunluk_%"];
+  const METIN = new Set(["sembol", "ad", "kategori", "not"]);           // metin sütunları: A→Z başlar, sola yaslanır
+  const IPUCU = new Set(["puan", "hacim_x", "atr_%", "stop", "hedef", "rsi", "degisim", "grafik"]);
+  const VARSAYILAN = { gorunum: "kart", grup: "kategori", sutunlar: ["ad", "fiyat", "gunluk_%", "haftalik_%", "grafik", "sinyal", "rsi"],
+    sirala: null, azalan: true, kapali: [] };
+  const AYAR_ANAHTAR = "sepetGorunum";
+  const ayar = (() => {
+    let a = {};
+    try { a = JSON.parse(localStorage.getItem(AYAR_ANAHTAR) || "{}") || {}; } catch { /* gizli pencere vb. */ }
+    return {
+      gorunum: ["kart", "liste", "kompakt"].includes(a.gorunum) ? a.gorunum : VARSAYILAN.gorunum,
+      grup: ["kategori", "yok"].includes(a.grup) ? a.grup : VARSAYILAN.grup,
+      sutunlar: Array.isArray(a.sutunlar) ? SUTUNLAR.filter((k) => a.sutunlar.includes(k)) : [...VARSAYILAN.sutunlar],
+      sirala: a.sirala === "sembol" || SUTUNLAR.includes(a.sirala) ? a.sirala : null,
+      azalan: a.azalan !== false,
+      kapali: Array.isArray(a.kapali) ? a.kapali.filter((x) => typeof x === "string") : [],
+    };
+  })();
+  function ayarYaz() { try { localStorage.setItem(AYAR_ANAHTAR, JSON.stringify(ayar)); } catch { /* yoksay */ } }
+
+  const etiket = (k) => (k === "kategori" ? t("sp.kategori") : k === "not" ? t("sp.not") : t("kol." + k));
+  // sıralama ve hücreler için ham değer; fiyat verisi yoksa null (en sona gider)
+  function deger(h, k) {
+    if (k === "sembol") return h.sembol;
+    if (k === "ad") return h.ad || "";
+    if (k === "kategori") return katAd(h.kategori);
+    if (k === "not") return h.not || "";
+    const a = analizler[h.sembol];
+    if (!a) return null;
+    const s = a.seri || [];
+    if (k === "degisim") return s.length > 1 ? a.fiyat - s[s.length - 2] : null;
+    if (k === "grafik") return s.length > 1 ? (s[s.length - 1] / s[0] - 1) * 100 : null;
+    if (k === "sinyal") return a.puan;                                   // sinyal puandan gelir
+    return a[k] ?? null;
+  }
+  function sirali(l) {
+    const k = ayar.sirala, ab = (x, y) => x.sembol.localeCompare(y.sembol);
+    if (!k) return [...l].sort(ab);
+    const yon = ayar.azalan ? -1 : 1;
+    return [...l].sort((x, y) => {
+      const a = deger(x, k), b = deger(y, k);
+      if (a === null || b === null) return (a === null) - (b === null) || ab(x, y);
+      const c = typeof a === "string" ? a.localeCompare(b, LOC()) : a - b;
+      return c * yon || ab(x, y);
+    });
+  }
+  // başlığa tıklama: azalan → artan → sıralama yok (metin sütunlarında artan → azalan → yok)
+  function siraDegistir(k) {
+    const ilk = !METIN.has(k);
+    if (ayar.sirala !== k) { ayar.sirala = k; ayar.azalan = ilk; }
+    else if (ayar.azalan === ilk) ayar.azalan = !ilk;
+    else ayar.sirala = null;
+    ayarYaz(); ciz();
+  }
+  const ok = (k) => (ayar.sirala === k ? (ayar.azalan ? " ▼" : " ▲") : "");
+
+  function gruplar() {
+    if (ayar.grup === "yok") return [{ kat: null, l: sirali(veri.hisseler) }];
+    const katlar = [...veri.kategoriler];
+    for (const h of veri.hisseler) if (!katlar.includes(h.kategori)) katlar.push(h.kategori);
+    return katlar.map((kat) => ({ kat, l: sirali(veri.hisseler.filter((h) => h.kategori === kat)) }));
+  }
+  const kapaliMi = (kat) => ayar.kapali.includes(kat);
+  function grupUst(g) {
+    const gun = g.l.map((h) => analizler[h.sembol]?.["gunluk_%"]).filter((v) => v !== undefined);
+    const ort = gun.length ? gun.reduce((a, b) => a + b, 0) / gun.length : null, kapali = kapaliMi(g.kat);
+    return `<div class="kat-ust"><button class="kat-ac" data-katac title="${kac(t(kapali ? "sp.katAc" : "sp.katKapat"))}">${kapali ? "▸" : "▾"}</button>
+      <h3>${kac(katAd(g.kat))}</h3><span class="say">${g.l.length}</span>
+      ${ort !== null ? `<span class="ort not">${t("sp.ort", { v: degisim(ort) })}</span>` : ""}
+      <div class="kat-btn"><button class="hayalet" data-adlandir>✎ ${t("sp.katAdlandir")}</button><button class="hayalet" data-katsil title="${kac(t("sp.katSil"))}">🗑</button></div></div>`;
+  }
+
   // ------------------------------------------------------------ sayfa
-  function spark(seri) {
-    if (!seri || seri.length < 2) return `<svg class="hk-spark"></svg>`;
+  function spark(seri, sinif = "hk-spark") {
+    if (!seri || seri.length < 2) return `<svg class="${sinif}"></svg>`;
     const lo = Math.min(...seri), hi = Math.max(...seri), w = 220, h = 42, n = seri.length;
     const p = seri.map((v, i) => `${((i / (n - 1)) * w).toFixed(1)},${(h - 3 - ((v - lo) / (hi - lo || 1)) * (h - 6)).toFixed(1)}`).join(" ");
     const r = seri[n - 1] >= seri[0] ? "#22c55e" : "#ef4444";
-    return `<svg class="hk-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    return `<svg class="${sinif}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
       <polygon points="0,${h} ${p} ${w},${h}" fill="${r}" opacity=".10"/>
       <polyline points="${p}" fill="none" stroke="${r}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
   }
@@ -60,8 +136,69 @@
       ${h.not ? `<div class="hk-not" title="${kac(h.not)}">${kac(h.not)}</div>` : ""}
     </div>`;
   }
+  function hucre(h, k) {
+    if (k === "ad") return `<td class="sl-sol sl-ad" title="${kac(h.ad)}">${kac(h.ad || "—")}</td>`;
+    if (k === "kategori") return `<td class="sl-sol">${kac(katAd(h.kategori))}</td>`;
+    if (k === "not") return `<td class="sl-sol sl-not" title="${kac(h.not)}">${kac(h.not || "")}</td>`;
+    const a = analizler[h.sembol];
+    if (!a) return `<td class="not">—</td>`;
+    switch (k) {
+      case "fiyat": return `<td class="sl-fiyat">${para(a.fiyat)}</td>`;
+      case "degisim": { const v = deger(h, k); return `<td>${v === null ? "—" : `<span class="${v > 0 ? "art" : v < 0 ? "eks" : ""}">${v > 0 ? "+" : ""}${sayiYaz(v)}</span>`}</td>`; }
+      case "gunluk_%": case "haftalik_%": case "aylik_%": return `<td>${degisim(a[k])}</td>`;
+      case "grafik": return `<td class="sl-spark">${spark(a.seri, "")}</td>`;
+      case "sinyal": return `<td>${sinyalRozet(a.sinyal)}</td>`;
+      case "puan": return `<td>${a.puan > 0 ? "+" : ""}${a.puan}</td>`;
+      case "rsi": return `<td>${sayiYaz(a.rsi, 0)}</td>`;
+      case "hacim_x": return `<td>${sayiYaz(a.hacim_x)}×</td>`;
+      case "atr_%": return `<td>${yuzdeYaz(a["atr_%"])}</td>`;
+      default: return `<td>${para(a[k])}</td>`;                       // stop, hedef
+    }
+  }
+  function liste(G, kompakt) {
+    const kol = kompakt ? KOMPAKT : ayar.sutunlar, n = kol.length + 2, gruplu = ayar.grup !== "yok";
+    const th = (k) => `<th data-k="${k}" class="${METIN.has(k) ? "sl-sol" : ""}" ${IPUCU.has(k) ? `title="${kac(t("kol.i." + k))}"` : ""}>${kac(etiket(k))}${ok(k)}</th>`;
+    const satir = (h) => {
+      const a = analizler[h.sembol];
+      return `<tr class="sl-satir" ${gruplu ? 'draggable="true"' : ""} data-s="${kac(h.sembol)}">
+        <td class="sl-sol"><i class="sl-nokta ${a ? a.sinyal : ""}" ${a ? `title="${kac(t("sinyal." + a.sinyal))}"` : ""}></i><b>${kac(h.sembol)}</b></td>
+        ${kol.map((k) => hucre(h, k)).join("")}
+        <td class="sl-islem"><button data-duzenle title="${kac(t("sp.duzenle"))}">✎</button><button data-kaldir title="${kac(t("sp.kaldir"))}">✕</button></td></tr>`;
+    };
+    const govde = G.map((g) => {
+      if (g.kat === null) return `<tbody>${g.l.map(satir).join("")}</tbody>`;
+      const ic = kapaliMi(g.kat) ? "" : g.l.map(satir).join("") || `<tr class="sl-bos"><td colspan="${n}">${t("sp.katBos")}</td></tr>`;
+      return `<tbody data-kat="${kac(g.kat)}"><tr class="sl-grup"><td colspan="${n}">${grupUst(g)}</td></tr>${ic}</tbody>`;
+    }).join("");
+    return `<div class="sl-kap ${kompakt ? "kompakt" : ""}"><table class="sl-tablo"><thead><tr>${th("sembol")}${kol.map(th).join("")}<th class="sl-islem"></th></tr></thead>${govde}</table></div>`;
+  }
+  function araclarCiz() {
+    document.querySelectorAll("#spGorunum button").forEach((b) => b.classList.toggle("aktif", b.dataset.v === ayar.gorunum));
+    document.querySelectorAll("#spGrup button").forEach((b) => b.classList.toggle("aktif", b.dataset.v === ayar.grup));
+    $("#spSutunBtn").hidden = ayar.gorunum !== "liste";
+    if ($("#spSutunBtn").hidden) $("#spSutunMenu").hidden = true;
+    // kartlarda sütun başlığı yok: listede seçilen sıralama kartlara da uygulanır, burada görünür ve kaldırılabilir
+    const sira = $("#spSira");
+    sira.hidden = !(ayar.gorunum === "kart" && ayar.sirala);
+    if (!sira.hidden) {
+      sira.innerHTML = `${kac(t("sp.sira", { k: etiket(ayar.sirala) }))}${ok(ayar.sirala)}<button title="${kac(t("sp.siraTemizle"))}">✕</button>`;
+      sira.querySelector("button").onclick = () => { ayar.sirala = null; ayarYaz(); ciz(); };
+    }
+  }
+  function sutunMenuCiz() {
+    const m = $("#spSutunMenu");
+    m.innerHTML = SUTUNLAR.map((k) => `<label><input type="checkbox" data-k="${k}" ${ayar.sutunlar.includes(k) ? "checked" : ""}>${kac(etiket(k))}</label>`).join("")
+      + `<div class="alt"><button class="hayalet" data-sifirla>${kac(t("sp.sutun.varsayilan"))}</button></div>`;
+    m.querySelectorAll("input").forEach((i) => (i.onchange = () => {
+      ayar.sutunlar = SUTUNLAR.filter((k) => (k === i.dataset.k ? i.checked : ayar.sutunlar.includes(k)));
+      if (!i.checked && ayar.sirala === i.dataset.k) ayar.sirala = null;
+      ayarYaz(); ciz();
+    }));
+    m.querySelector("[data-sifirla]").onclick = () => { ayar.sutunlar = [...VARSAYILAN.sutunlar]; ayarYaz(); sutunMenuCiz(); ciz(); };
+  }
   function ciz() {
     const k = $("#sepetIcerik");
+    araclarCiz();
     if (!veri.hisseler.length && !veri.kategoriler.length) {
       $("#sepetBilgi").textContent = "";
       k.innerHTML = `<div class="bos-durum"><div class="ikon">⭐</div><h3>${t("sp.bos.baslik")}</h3><p>${t("sp.bos.metin")}</p>
@@ -69,47 +206,49 @@
       $("#spBosAra").onclick = aramayaOdaklan; $("#spBosTara").onclick = () => sayfaAc("tarama");
       return;
     }
-    const katlar = [...veri.kategoriler];
-    for (const h of veri.hisseler) if (!katlar.includes(h.kategori)) katlar.push(h.kategori);
-    $("#sepetBilgi").textContent = yukleniyor ? t("sp.yukleniyor") : t("sp.bilgi", { n: veri.hisseler.length, k: katlar.length });
-    k.innerHTML = katlar.map((kat) => {
-      const l = veri.hisseler.filter((h) => h.kategori === kat).sort((a, b) => a.sembol.localeCompare(b.sembol));
-      const g = l.map((h) => analizler[h.sembol]?.["gunluk_%"]).filter((v) => v !== undefined);
-      const ort = g.length ? g.reduce((a, b) => a + b, 0) / g.length : null;
-      return `<div class="kategori" data-kat="${kac(kat)}">
-        <div class="kat-ust"><h3>${kac(katAd(kat))}</h3><span class="say">${l.length}</span>
-          ${ort !== null ? `<span class="ort not">${t("sp.ort", { v: degisim(ort) })}</span>` : ""}
-          <div class="kat-btn"><button class="hayalet" data-adlandir>✎ ${t("sp.katAdlandir")}</button><button class="hayalet" data-katsil>🗑</button></div></div>
-        <div class="hisse-izgara">${l.map(kart).join("") || `<div class="kat-bos">${t("sp.katBos")}</div>`}</div></div>`;
-    }).join("");
+    const G = gruplar(), katSay = new Set([...veri.kategoriler, ...veri.hisseler.map((h) => h.kategori)]).size;
+    $("#sepetBilgi").textContent = yukleniyor ? t("sp.yukleniyor") : t("sp.bilgi", { n: veri.hisseler.length, k: katSay });
+    if (ayar.gorunum === "kart") {
+      k.innerHTML = G.map((g) => g.kat === null ? `<div class="hisse-izgara">${g.l.map(kart).join("")}</div>`
+        : `<div class="kategori ${kapaliMi(g.kat) ? "kapali" : ""}" data-kat="${kac(g.kat)}">${grupUst(g)}
+          <div class="hisse-izgara">${g.l.map(kart).join("") || `<div class="kat-bos">${t("sp.katBos")}</div>`}</div></div>`).join("");
+    } else {
+      const kap = k.querySelector(".sl-kap"), kaydir = kap ? kap.scrollTop : 0;   // 30 sn'lik yenilemede kaydırma yerinde kalsın
+      k.innerHTML = liste(G, ayar.gorunum === "kompakt");
+      const yeni = k.querySelector(".sl-kap"); if (yeni) yeni.scrollTop = kaydir;
+    }
     baglantilar();
   }
   function baglantilar() {
-    const bul = (el) => veri.hisseler.find((h) => h.sembol === el.closest(".hisse-kart").dataset.s);
-    document.querySelectorAll("#sepetIcerik .hisse-kart").forEach((el) => {
+    const bul = (el) => veri.hisseler.find((h) => h.sembol === el.closest("[data-s]").dataset.s);
+    document.querySelectorAll("#sepetIcerik [data-s]").forEach((el) => {
       el.onclick = (e) => { if (e.target.closest("button")) return; const h = bul(el); sembolGrafikAc(h.sembol, { ad: h.ad, sektor: h.sektor }); };
       el.ondragstart = (e) => { e.dataTransfer.setData("text/plain", el.dataset.s); el.classList.add("suruklenen"); };
       el.ondragend = () => el.classList.remove("suruklenen");
     });
     document.querySelectorAll("#sepetIcerik [data-duzenle]").forEach((b) => (b.onclick = () => ekleAc(bul(b), true)));
     document.querySelectorAll("#sepetIcerik [data-kaldir]").forEach((b) => (b.onclick = () => kaldir(bul(b).sembol)));
-    document.querySelectorAll("#sepetIcerik .kategori").forEach((k) => {
-      const kat = k.dataset.kat, izgara = k.querySelector(".hisse-izgara");
-      izgara.ondragover = (e) => { e.preventDefault(); izgara.classList.add("surukle-ustu"); };
-      izgara.ondragleave = () => izgara.classList.remove("surukle-ustu");
-      izgara.ondrop = async (e) => {
-        e.preventDefault(); izgara.classList.remove("surukle-ustu");
+    document.querySelectorAll("#sepetIcerik th[data-k]").forEach((th) => (th.onclick = () => siraDegistir(th.dataset.k)));
+    document.querySelectorAll("#sepetIcerik [data-kat]").forEach((k) => {
+      const kat = k.dataset.kat, hedef = k.querySelector(".hisse-izgara") || k;   // kartta ızgara, listede tbody
+      hedef.ondragover = (e) => { e.preventDefault(); hedef.classList.add("surukle-ustu"); };
+      hedef.ondragleave = (e) => { if (!hedef.contains(e.relatedTarget)) hedef.classList.remove("surukle-ustu"); };
+      hedef.ondrop = async (e) => {
+        e.preventDefault(); hedef.classList.remove("surukle-ustu");
         const s = e.dataTransfer.getData("text/plain"), h = veri.hisseler.find((x) => x.sembol === s);
         if (!h || h.kategori === kat) return;
         h.kategori = kat; ciz();                                   // hemen göster, sonra kaydet
         try { degisti(await istek("/api/sepet/guncelle", { sembol: s, kategori: kat })); } catch (er) { bildir(kac(t("sp.hataEkle", { e: er.message }))); yukle(); }
+      };
+      k.querySelector("[data-katac]").onclick = () => {
+        ayar.kapali = kapaliMi(kat) ? ayar.kapali.filter((x) => x !== kat) : [...ayar.kapali, kat];
+        ayarYaz(); ciz();
       };
       k.querySelector("[data-adlandir]").onclick = async () => {
         const yeni = prompt(t("sp.katAdSoru", { k: katAd(kat) }), katAd(kat));
         if (!yeni || !yeni.trim() || yeni.trim() === kat) return;
         try { degisti(await istek("/api/sepet/kategori", { islem: "adlandir", ad: kat, yeni: yeni.trim() })); } catch (er) { bildir(kac(t("sp.hataEkle", { e: er.message }))); }
       };
-      k.querySelector("[data-katsil]").title = t("sp.katSil");
       k.querySelector("[data-katsil]").onclick = async () => {
         const n = veri.hisseler.filter((h) => h.kategori === kat).length;
         if (n && !confirm(t("sp.katSilSoru", { k: katAd(kat), n }))) return;
@@ -235,6 +374,10 @@
   // ------------------------------------------------------------ düğmeler ve kurulum
   $("#sepetEkleBtn").onclick = aramayaOdaklan;
   $("#sepetYenileBtn").onclick = () => analizYukle(true);
+  document.querySelectorAll("#spGorunum button").forEach((b) => (b.onclick = () => { ayar.gorunum = b.dataset.v; ayarYaz(); ciz(); }));
+  document.querySelectorAll("#spGrup button").forEach((b) => (b.onclick = () => { ayar.grup = b.dataset.v; ayarYaz(); ciz(); }));
+  $("#spSutunBtn").onclick = () => { const m = $("#spSutunMenu"); m.hidden = !m.hidden; if (!m.hidden) sutunMenuCiz(); };
+  document.addEventListener("mousedown", (e) => { if (!e.target.closest("#spSutunMenu, #spSutunBtn")) $("#spSutunMenu").hidden = true; });
   $("#kategoriEkleBtn").onclick = async () => {
     const ad = prompt(t("sp.katYeniSoru"), "");
     if (!ad || !ad.trim()) return;
@@ -243,6 +386,7 @@
   setInterval(() => { if (!$("#sSepet").hidden && !document.hidden) analizYukle(); }, 30000);
   document.addEventListener("dilDegisti", () => {
     if (!$("#sSepet").hidden) ciz();
+    if (!$("#spSutunMenu").hidden) sutunMenuCiz();
     if ($("#aramaSonuc").classList.contains("acik")) aramaCiz();
     if (modalHisse) ekleAc(modalHisse, duzenleme);
   });
