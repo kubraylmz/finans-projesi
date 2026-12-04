@@ -337,6 +337,13 @@ Grafiğin solundaki dikey çubukta yer alır. Altında küçük üçgen olan dü
 - **Ekleme:** üstteki arama kutusunda hisseyi bulup **☆ Ekle**'ye basın, ya da tarayıcı tablosundaki ☆'a veya grafik başlığındaki **☆ Sepete ekle** düğmesine tıklayın.
 - **Otomatik kategori:** eklenen hisse sektörüne göre bir kategoriye konur (örneğin KO → Consumer Staples, ETF'ler → ETF). Ekleme penceresinde önerilen kategoriyi değiştirebilir, yeni kategori açabilir ve not yazabilirsiniz. Tablodaki ☆ hisseyi hemen ekler; çıkan bildirimdeki **Değiştir** ile kategoriyi sonradan seçebilirsiniz.
 - **Sepetim sayfası:** hisseler kategorilere göre kartlar halinde görünür. Her kartta güncel fiyat, günlük değişim, son 60 günün küçük grafiği, sinyal, RSI ve haftalık değişim var. Kategori başlığında o kategorinin günlük ortalama değişimi görünür.
+- **Görünüm seçenekleri** (sağ üstte, TradingView'in izleme listesi gibi):
+  - **Kartlar:** yukarıdaki büyük kartlar.
+  - **Liste:** her hisse bir satır. **⚙ Sütunlar** menüsünden hangi sütunların görüneceği seçilir: şirket, kategori, fiyat, değişim ($), gün / hafta / ay değişimi, 60 günlük küçük grafik, sinyal, puan, RSI, hacim, oynaklık, stop, hedef ve not. Satırın başındaki renkli nokta sinyali gösterir.
+  - **Kompakt:** dar ve sık liste. Yalnızca sembol, son fiyat, değişim ($) ve günlük değişim (%) görünür.
+  - **Kategoriye göre / Tek liste:** hisseler kategori başlıkları altında ya da tek bir listede gösterilir. Kategori başlığındaki ▾ ile kategori daraltılır.
+  - **Sıralama:** liste ve kompakt görünümde sütun başlığına tıklayınca sıralanır. Tıklamalar azalan, artan ve sıralamasız arasında döner. Seçilen sıralama kartlara da uygulanır ve kart görünümünde ✕ ile kaldırılabilir.
+  - Görünüm, sütunlar, sıralama ve daraltılan kategoriler tarayıcıda saklanır. Hisseler liste görünümünde de sürüklenerek başka kategoriye taşınabilir.
 - **Düzenleme:** kartı başka bir kategoriye sürükleyip bırakabilir ya da ✎ ile kategorisini ve notunu değiştirebilirsiniz. ✕ hisseyi çıkarır (bildirimden **Geri al** ile geri alınır). Kategoriler yeniden adlandırılabilir ya da silinebilir; silinen kategorideki hisseler "Diğer"e taşınır.
 - **Backtest:** Backtest sayfasında evren olarak **Sepetim** seçilebilir.
 - **Saklama:** sepet `sepet.json` dosyasında tutulur, tarayıcı değişse de kaybolmaz. Fiyatlar sepet sayfası açıkken 2 dakikada bir yenilenir.
